@@ -7,7 +7,7 @@ services:
     restart: unless-stopped
     environment:
       SKINS_DIR: /skins
-      NAMES_FILE: /names/names.json   # remove to turn the name list off
+      NAMES_FILE: /names/names.json.example   # remove to turn the name list off
       UNMATCHED: ""                   # "", "rotate" or a skin name
     volumes:
       - ./decoy/skins:/skins:ro

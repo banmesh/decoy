@@ -134,7 +134,7 @@ Save as `skins/nas/config.json`:
 
 ## Hostnames from Traefik (optional)
 
-`decoy sync` collects hostnames and writes `names.json`. `decoy` reads only that file, so it never sees private keys or the Traefik API.
+`decoy sync` collects hostnames and writes `names.json.example`. `decoy` reads only that file, so it never sees private keys or the Traefik API.
 
 | Source | Flag | Notes |
 |---|---|---|
@@ -160,10 +160,54 @@ Settings on `decoy`:
 
 | Variable | Meaning |
 |---|---|
-| `NAMES_FILE` | Path to `names.json`. Unset turns the feature off |
+| `NAMES_FILE` | Path to `names.json.example`. Unset turns the feature off |
 | `UNMATCHED` | Skin for a listed name that matches no `hosts` regex: empty = fallback, `rotate` = a fixed pick per name (changes if skins are added or removed), or a skin name |
 
 `decoy` logs each assignment (`name git.example.com -> (fallback)`) and marks requests with `known_host`.
+
+Here's a sample names.json: a flat JSON list of hostnames. All of them match a skin except git.example.com, which shows what UNMATCHED does.
+
+```json
+[
+  "cloud.example.com",
+  "git.example.com",
+  "grafana.example.com",
+  "jenkins.example.com",
+  "opnsense.example.com",
+  "pfsense.example.com",
+  "pma.example.com",
+  "portainer.example.com",
+  "pve.example.com"
+]
+```
+decoy-sync overwrites this file in the decoy-names volume. To maintain the list by hand, don't run decoy-sync. Instead, mount your file into decoy and point NAMES_FILE at it:
+
+```yaml
+volumes:
+  - ./decoy/skins:/skins:ro
+  - ./decoy/names:/names:ro    # folder containing names.json
+```
+Unmatched hosts go to skins/_common, the fallback. What they see depends on the path:
+
+| Request |	Response |
+|-- |--|
+| /	| Plain "It works" page |
+| /login |	Grafana login |
+| /index.php |	pfSense login |
+| /phpmyadmin, wp-login.php, /.env and other bait paths	| The matching fake page or file |
+| Anything else	 | "It works", status 200 |
+
+UNMATCHED changes this only for names listed in names.json that match no skin:
+
+| UNMATCHED	| A listed name like git.example.com | An unlisted host or raw IP |
+|-- |-- |-- |
+| empty	| _common | _common |
+| rotate | One skin, picked by its name| _common |
+| proxmox (any skin name) | That skin	| _common |
+
+A skin assigned this way takes over /, /login and /index.php. All other paths still come from _common.
+
+To send every unknown host, including raw IPs, to one product, add ".*" to the hosts of a skin. Skins are checked alphabetically, so put it in a folder that sorts last, such as zz-default, or it will take over hosts meant for later skins.
 
 ## Reload
 

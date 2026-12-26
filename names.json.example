@@ -1,0 +1,11 @@
+[
+  "cloud.example.com",
+  "git.example.com",
+  "grafana.example.com",
+  "jenkins.example.com",
+  "opnsense.example.com",
+  "pfsense.example.com",
+  "pma.example.com",
+  "portainer.example.com",
+  "pve.example.com"
+]

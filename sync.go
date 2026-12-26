@@ -180,7 +180,7 @@ func runSync(args []string) {
 	acme := f.String("acme", "", "path to Traefik's acme.json")
 	traefik := f.String("traefik", "", "Traefik API base URL, e.g. http://traefik:8080")
 	service := f.String("service", "", "with -traefik: only routers using this service")
-	out := f.String("out", "/names/names.json", "output file")
+	out := f.String("out", "/names/names.json.example", "output file")
 	every := f.Duration("every", 0, "repeat interval, 0 = run once")
 	var certDirs []string
 	f.Func("certs", "folder with PEM certificates, repeatable", func(v string) error {

@@ -1,9 +1,10 @@
-// decoy: a config-driven HTTP honeypot-web responder that runs behind nginx.
+// decoy: a config-driven HTTP honeypot responder that runs behind nginx.
 package main
 
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"hash/fnv"
 	"html/template"
@@ -48,6 +49,7 @@ const common = "_common"
 type State struct {
 	skins  []*Skin // in directory name order; first host match wins
 	common *Skin
+	known  map[string]*Skin // names from NAMES_FILE; nil skin = none assigned
 }
 
 var (
@@ -116,7 +118,60 @@ func load(dir string) (*State, error) {
 	return st, nil
 }
 
+// addNames assigns a skin to every listed name. Names that match no skin get
+// the one chosen by unmatched: "" (fallback), "rotate" or a skin name.
+func (st *State) addNames(file, unmatched string) error {
+	st.known = map[string]*Skin{}
+	var forced *Skin
+	for _, s := range st.skins {
+		if s.name == unmatched {
+			forced = s
+		}
+	}
+	if unmatched != "" && unmatched != "rotate" && forced == nil {
+		return fmt.Errorf("UNMATCHED: no skin called %q", unmatched)
+	}
+	if file == "" {
+		return nil
+	}
+	raw, err := os.ReadFile(file)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil // sync has not run yet
+	} else if err != nil {
+		return err
+	}
+	var names []string
+	if err := json.Unmarshal(raw, &names); err != nil {
+		return fmt.Errorf("%s: %w", file, err)
+	}
+	for _, n := range names {
+		n = strings.ToLower(n)
+		s := st.pick(n)
+		label := s.name
+		if s == st.common {
+			switch {
+			case forced != nil:
+				st.known[n], label = forced, forced.name
+			case unmatched == "rotate" && len(st.skins) > 0:
+				h := fnv.New32a()
+				h.Write([]byte(n))
+				pick := st.skins[h.Sum32()%uint32(len(st.skins))]
+				st.known[n], label = pick, pick.name
+			default:
+				st.known[n], label = nil, "(fallback)"
+			}
+		} else {
+			st.known[n] = s
+		}
+		log.Printf("name %s -> %s", n, label)
+	}
+	return nil
+}
+
 func (st *State) pick(host string) *Skin {
+	if s := st.known[host]; s != nil {
+		return s
+	}
 	for _, s := range st.skins {
 		for _, re := range s.hostRe {
 			if re.MatchString(host) {
@@ -151,14 +206,31 @@ func stamp(dir string) uint64 {
 	return h.Sum64()
 }
 
+// loadAll reads the skins and then the optional name list.
+func loadAll(dir string) (*State, error) {
+	st, err := load(dir)
+	if err != nil {
+		return nil, err
+	}
+	return st, st.addNames(os.Getenv("NAMES_FILE"), os.Getenv("UNMATCHED"))
+}
+
+func stampAll(dir string) uint64 {
+	h := stamp(dir)
+	if f := os.Getenv("NAMES_FILE"); f != "" {
+		h ^= stamp(f) * 31
+	}
+	return h
+}
+
 func watch(dir string, last uint64) {
 	for range time.Tick(2 * time.Second) {
-		now := stamp(dir)
+		now := stampAll(dir)
 		if now == last {
 			continue
 		}
 		last = now
-		st, err := load(dir)
+		st, err := loadAll(dir)
 		if err != nil {
 			log.Printf("reload failed, keeping old config: %v", err)
 			continue
@@ -181,7 +253,8 @@ func handle(w http.ResponseWriter, r *http.Request) {
 		host = h
 	}
 	st := current.Load()
-	s := st.pick(host)
+	s := st.pick(strings.ToLower(host))
+	_, known := st.known[strings.ToLower(host)]
 
 	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
 	_ = r.ParseForm() // a bad body still gets logged and answered
@@ -198,7 +271,7 @@ func handle(w http.ResponseWriter, r *http.Request) {
 		ev := map[string]any{
 			"time": time.Now().UTC().Format(time.RFC3339), "ip": r.Header.Get("X-Real-IP"),
 			"skin": s.name, "host": clip(host), "method": r.Method, "uri": clip(r.RequestURI),
-			"status": status, "ua": clip(r.UserAgent()),
+			"status": status, "ua": clip(r.UserAgent()), "known_host": known,
 		}
 		if len(form) > 0 {
 			ev["form"] = form
@@ -256,12 +329,16 @@ func handle(w http.ResponseWriter, r *http.Request) {
 }
 
 func main() {
+	if len(os.Args) > 1 && os.Args[1] == "sync" {
+		runSync(os.Args[2:])
+		return
+	}
 	dir := "skins"
 	if v := os.Getenv("SKINS_DIR"); v != "" {
 		dir = v
 	}
-	first := stamp(dir)
-	st, err := load(dir)
+	first := stampAll(dir)
+	st, err := loadAll(dir)
 	if err != nil {
 		log.Fatal(err)
 	}
