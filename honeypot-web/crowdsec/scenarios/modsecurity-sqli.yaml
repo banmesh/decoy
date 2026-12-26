@@ -1,0 +1,25 @@
+type: leaky
+name: local/modsecurity-sqli
+description: "Detect repeated OWASP CRS SQL injection violations"
+
+filter: |
+  evt.Meta.log_type == 'modsecurity'
+  && evt.Meta.source_ip != ''
+  && evt.Meta.rule_ids contains ',942'
+
+groupby: evt.Meta.source_ip
+distinct: evt.Meta.rule_ids
+capacity: 2
+leakspeed: 20s
+blackhole: 5m
+
+labels:
+  service: http
+  type: exploit
+  confidence: 3
+  spoofable: 0
+  classification:
+    - attack.T1190
+  behavior: "http:exploit"
+  label: "ModSecurity SQL injection"
+  remediation: true

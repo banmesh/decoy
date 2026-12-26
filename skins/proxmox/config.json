@@ -1,0 +1,48 @@
+{
+  "hosts": [
+    "^(pve|proxmox|vm)\\."
+  ],
+  "routes": [
+    {
+      "path": "/|/login|/index\\.php",
+      "status": 200,
+      "headers": {
+        "Content-Type": "text/html"
+      },
+      "file": "login.html",
+      "vars": {
+        "fields": [
+          {
+            "type": "text",
+            "name": "username",
+            "placeholder": "User name",
+            "autofocus": true
+          },
+          {
+            "type": "password",
+            "name": "password",
+            "placeholder": "Password"
+          },
+          {
+            "type": "select",
+            "name": "realm",
+            "options": [
+              {
+                "value": "pam",
+                "label": "Linux PAM standard authentication"
+              },
+              {
+                "value": "pve",
+                "label": "Proxmox VE authentication server"
+              }
+            ]
+          }
+        ],
+        "title": "pve - Proxmox Virtual Environment",
+        "heading": "Proxmox VE Login",
+        "action": "/api2/extjs/access/ticket",
+        "button": "Login"
+      }
+    }
+  ]
+}

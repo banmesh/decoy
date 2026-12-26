@@ -1,0 +1,9 @@
+# Add this to Traefik's STATIC configuration (traefik.yml), next to your existing entryPoints.
+# It creates an extra entrypoint that only tlsfp talks to. It is NOT published on the host, so nothing else can reach it,
+# and your real "websecure" entrypoint stays exactly as it is (no PROXY protocol there).
+entryPoints:
+  honeypot:
+    address: ":4443"
+    proxyProtocol:
+      # the subnet of the Docker network shared by tlsfp and Traefik:  docker network inspect proxy
+      trustedIPs: ["172.18.0.0/16"]

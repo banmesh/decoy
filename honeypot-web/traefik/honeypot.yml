@@ -1,0 +1,34 @@
+# Traefik file-provider dynamic config (drop into your dynamic/ directory)
+http:
+  routers:
+    honeypot-http:
+      entryPoints:
+        - web
+      rule: "PathPrefix(`/`)"
+      priority: 1
+      service: honeypot-web
+      middlewares:
+        - redirect-to-https
+      # Tip: scanners rarely follow redirects. To log plain-HTTP hits, drop the
+      # redirect middleware and use crowdsec-bouncer@file here instead.
+
+    honeypot-https:
+      entryPoints:
+        - websecure
+      rule: "PathPrefix(`/`)"
+      middlewares:
+        - crowdsec-bouncer@file
+      priority: 1
+      service: honeypot-web
+      tls:
+        certResolver: inwx
+        domains:
+          - main: "example.com"
+            sans: ["*.example.com"]
+
+  services:
+    honeypot:
+      loadBalancer:
+        servers:
+          # Traffic now goes to the WAF (listens on 8080), not the honeypot-web directly
+          - url: "http://honeypot-waf:8080"

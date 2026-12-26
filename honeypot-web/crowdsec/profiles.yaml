@@ -1,0 +1,78 @@
+# /etc/crowdsec/profiles.yaml
+# The honeypot-web profiles must stay ABOVE the default ones (first match wins).
+# BLOCKLIST (optional): to post these alerts to your blocklist API, install
+# crowdsec/optional/notifications/honeypot_blocklist.yaml as /etc/crowdsec/notifications/honeypot_blocklist.yaml
+# and UNCOMMENT the four "# notifications:" lines below. Do not uncomment them without the file:
+# CrowdSec refuses to start when a profile names a notification that is not configured.
+# Optional (reputation service): notification only, no decision. Uncomment together with the touch scenario
+# and the honeypot_reputation notification, never before (CrowdSec refuses unknown notifications).
+# name: honeypot_touch
+# filters:
+#   - Alert.GetScenario() == "local/honeypot-web-touch"
+# notifications:
+#   - honeypot_reputation
+# on_success: break
+# ---
+name: honeypot_bait
+filters:
+  - Alert.GetScenario() == "local/honeypot-web-bait"
+decisions:
+  - type: ban
+    duration: 72h
+# notifications: [honeypot_blocklist]
+on_success: break
+---
+name: honeypot_scan
+filters:
+  - Alert.GetScenario() == "local/honeypot-web-hit"
+decisions:
+  - type: ban
+    duration: 24h
+# notifications: [honeypot_blocklist]
+on_success: break
+---
+# Optional traps (Cowrie / Mailoney). Harmless if those scenarios are not installed.
+name: trap_intruder
+filters:
+  - Alert.GetScenario() in ["local/cowrie-intruder", "local/mailoney-abuse", "local/trapd-intruder"]
+decisions:
+  - type: ban
+    duration: 168h
+# notifications: [honeypot_blocklist]
+on_success: break
+---
+name: trap_scan
+filters:
+  - Alert.GetScenario() in ["local/cowrie-bruteforce", "local/mailoney-hit", "local/trapd-probe"]
+decisions:
+  - type: ban
+    duration: 48h
+# notifications: [honeypot_blocklist]
+on_success: break
+---
+# Firewall honeyports (optional). Log-only SYNs can be spoofed, so: shorter ban, and no notifications line
+# on purpose (do not feed this one to a shared blocklist).
+name: honeyport_scan
+filters:
+  - Alert.GetScenario() == "local/honeyport-scan"
+decisions:
+  - type: ban
+    duration: 12h
+on_success: break
+---
+# Default profiles (stock CrowdSec; keep or replace with your existing ones)
+name: default_ip_remediation
+filters:
+  - Alert.Remediation == true && Alert.GetScope() == "Ip"
+decisions:
+  - type: ban
+    duration: 4h
+on_success: break
+---
+name: default_range_remediation
+filters:
+  - Alert.Remediation == true && Alert.GetScope() == "Range"
+decisions:
+  - type: ban
+    duration: 4h
+on_success: break

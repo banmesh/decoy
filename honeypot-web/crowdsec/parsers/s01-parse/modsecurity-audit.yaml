@@ -1,0 +1,29 @@
+# /etc/crowdsec/parsers/s01-parse/modsecurity-audit.yaml
+#
+# Parses the ModSecurity v3 JSON audit log written by the CRS nginx image
+# (MODSEC_AUDIT_LOG_FORMAT=JSON, one JSON object per line, one entry per transaction).
+#
+# One audit entry holds ALL rule hits of a request, and CrowdSec cannot split one line into several
+# events, so every rule ID is collected into one meta field:  rule_ids = ",920350,920451,"
+# (leading and trailing comma, so a scenario can test a rule family with: rule_ids contains ',942').
+#
+# Needs an acquisition with   labels: {type: modsecurity-audit}
+name: local/modsecurity-audit
+description: Parse ModSecurity v3 JSON audit log (CRS nginx image), one event per transaction
+filter: "evt.Line.Labels.type == 'modsecurity-audit'"
+onsuccess: next_stage
+statics:
+  - meta: log_type
+    value: modsecurity
+  - meta: service
+    value: http
+  - meta: source_ip
+    expression: "JsonExtract(evt.Line.Raw, 'transaction.client_ip')"
+  - target: evt.StrTime
+    expression: "JsonExtract(evt.Line.Raw, 'transaction.time_stamp')"
+  - meta: target_uri
+    expression: "JsonExtract(evt.Line.Raw, 'transaction.request.uri')"
+  - meta: target_host
+    expression: "JsonExtract(evt.Line.Raw, 'transaction.request.hostname')"
+  - meta: rule_ids
+    expression: "evt.Line.Raw contains '\"messages\":' ? (',' + join(map(JsonExtractSlice(evt.Line.Raw, 'transaction.messages'), {#.details.ruleId}), ',') + ',') : ',,'"

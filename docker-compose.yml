@@ -1,0 +1,20 @@
+# Merge into honeypot-web-stack. The nginx service must join the "decoy" network too,
+# in addition to the networks it already has.
+services:
+  decoy:
+    build: ./decoy
+    restart: unless-stopped
+    environment:
+      SKINS_DIR: /skins
+    volumes:
+      - ./decoy/skins:/skins:ro
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    pids_limit: 100
+    networks: [decoy]
+
+networks:
+  decoy:
+    internal: true

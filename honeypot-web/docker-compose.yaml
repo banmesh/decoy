@@ -1,0 +1,73 @@
+services:
+  waf:
+    # The realip overlay below was written for this exact pin. On a newer tag it
+    # should be harmless, but check the audit log shows the real client IP.
+    #image: owasp/modsecurity-crs:4.3.0-nginx-alpine-202406090906
+    image: owasp/modsecurity-crs:4.25.2-nginx-alpine-lts
+    container_name: honeypot-web-waf
+    restart: unless-stopped
+    environment:
+      - BACKEND=http://honeypot-web:80
+      - PARANOIA=2
+      - ANOMALY_INBOUND=10
+      - ANOMALY_OUTBOUND=5
+      - REPORTING_LEVEL=2
+      - MODSEC_RULE_ENGINE=DetectionOnly   # log, never block: the honeypot-web should keep talking
+      - MODSEC_AUDIT_ENGINE=RelevantOnly   # only requests that matched a rule are written to the audit log
+      - MODSEC_AUDIT_LOG_FORMAT=JSON
+      - MODSEC_AUDIT_LOG_TYPE=Serial
+      - MODSEC_AUDIT_LOG=/var/log/modsec/audit.log
+      # Real client IP (location-level, used by the image's proxy_backend.conf)
+      - REAL_IP_HEADER=X-Real-IP
+      - SET_REAL_IP_FROM=10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
+      - REAL_IP_RECURSIVE=on
+    volumes:
+      - ./waf-logs:/var/log/modsec        # chown to the container's uid (see README)
+      # http-level real_ip so ModSecurity sees the client IP, not Traefik's
+      - ./waf/realip.conf:/etc/nginx/conf.d/zz-realip.conf:ro
+    networks:
+      - proxy          # Traefik reaches the WAF here (http://honeypot-waf:8080)
+      - honeypot-int   # WAF reaches the honeypot-web here
+    # No traefik.* labels: routing is done by the Traefik file provider.
+
+  honeypot:
+    image: nginx:alpine
+    container_name: honeypot-web
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /var/cache/nginx
+      - /var/run
+      - /tmp
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETGID, SETUID]   # nginx workers drop to the nginx user
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./honeypot-web-logs:/var/log/honeypot-web
+    networks:
+      - honeypot-int   # only the WAF can reach it
+
+networks:
+  proxy:
+    external: true
+    name: proxy
+  honeypot-int:
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.31.50.0/24
+#  trap:
+#    # Public-facing, but no masquerade: the containers cannot start outbound connections to the
+#    # internet (inbound published ports still work). Cowrie's wget/curl/nc really connect out,
+#    # so ALSO add the DOCKER-USER rule from the README.
+#    driver: bridge
+#    driver_opts:
+#      com.docker.network.bridge.enable_ip_masquerade: "false"
+#    ipam:
+#      config:
+#        - subnet: 172.31.60.0/24
+
+
+  

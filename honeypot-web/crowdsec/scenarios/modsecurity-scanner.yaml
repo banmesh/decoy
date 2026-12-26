@@ -1,0 +1,25 @@
+type: leaky
+name: local/modsecurity-scanner
+description: "Detect OWASP CRS scanner and reconnaissance activity"
+
+filter: |
+  evt.Meta.log_type == 'modsecurity'
+  && evt.Meta.source_ip != ''
+  && evt.Meta.rule_ids contains ',913'
+
+groupby: evt.Meta.source_ip
+distinct: evt.Meta.rule_ids
+capacity: 1
+leakspeed: 20s
+blackhole: 5m
+
+labels:
+  service: http
+  type: scan
+  confidence: 3
+  spoofable: 0
+  classification:
+    - attack.T1595
+  behavior: "http:scan"
+  label: "ModSecurity scanner detection"
+  remediation: true

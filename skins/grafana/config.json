@@ -1,0 +1,43 @@
+{
+  "hosts": [
+    "^(grafana|metrics|monitor|monitoring)\\."
+  ],
+  "routes": [
+    {
+      "path": "/|/login|/index\\.php",
+      "method": "POST",
+      "status": 401,
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": "{\"message\":\"Invalid username or password\"}"
+    },
+    {
+      "path": "/|/login|/index\\.php",
+      "status": 200,
+      "headers": {
+        "Content-Type": "text/html"
+      },
+      "file": "login.html",
+      "vars": {
+        "fields": [
+          {
+            "type": "text",
+            "name": "user",
+            "placeholder": "email or username",
+            "autofocus": true
+          },
+          {
+            "type": "password",
+            "name": "password",
+            "placeholder": "password"
+          }
+        ],
+        "title": "Grafana",
+        "heading": "Welcome to Grafana",
+        "action": "/login",
+        "button": "Log in"
+      }
+    }
+  ]
+}

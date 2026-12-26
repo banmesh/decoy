@@ -1,0 +1,26 @@
+# /etc/crowdsec/parsers/s01-parse/honeypot-web-logs.yaml
+name: local/honeypot-web-logs
+description: Parse JSON access logs from the Traefik honeypot-web
+filter: "evt.Line.Labels.type == 'honeypot-web'"
+onsuccess: next_stage
+statics:
+  - meta: log_type
+    value: honeypot-web
+  - meta: service
+    value: honeypot-web
+  - meta: source_ip
+    expression: "JsonExtract(evt.Line.Raw, 'ip')"
+  - target: evt.StrTime
+    expression: "JsonExtract(evt.Line.Raw, 'ts')"
+  - parsed: honeypot_host
+    expression: "JsonExtract(evt.Line.Raw, 'host')"
+  - parsed: honeypot_method
+    expression: "JsonExtract(evt.Line.Raw, 'method')"
+  - parsed: honeypot_uri
+    expression: "JsonExtract(evt.Line.Raw, 'uri')"
+  - parsed: honeypot_user_agent
+    expression: "JsonExtract(evt.Line.Raw, 'ua')"
+  - meta: target_host
+    expression: "JsonExtract(evt.Line.Raw, 'host')"
+  - meta: target_uri
+    expression: "JsonExtract(evt.Line.Raw, 'uri')"

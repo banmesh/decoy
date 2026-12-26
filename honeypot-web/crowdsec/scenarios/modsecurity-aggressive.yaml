@@ -1,0 +1,25 @@
+type: leaky
+name: local/modsecurity-aggressive
+description: "Detect aggressive repeated OWASP CRS violations"
+
+filter: |
+  evt.Meta.log_type == 'modsecurity'
+  && evt.Meta.source_ip != ''
+  && evt.Meta.rule_ids != ',,'
+
+groupby: evt.Meta.source_ip
+distinct: evt.Meta.rule_ids
+capacity: 8
+leakspeed: 10s
+blackhole: 10m
+
+labels:
+  service: http
+  type: exploit
+  confidence: 3
+  spoofable: 0
+  classification:
+    - attack.T1190
+  behavior: "http:exploit"
+  label: "Aggressive ModSecurity violations"
+  remediation: true

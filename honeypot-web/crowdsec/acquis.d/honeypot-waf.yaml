@@ -1,0 +1,9 @@
+# /etc/crowdsec/acquis.d/honeypot-web-waf.yaml
+# Reads the WAF's JSON audit log (one entry per request, listing every CRS rule that matched).
+# Mount the WAF log directory read-only into the CrowdSec container:
+#   - /opt/docker/containers/honeypot-web-stack/waf-logs:/var/log/modsec:ro
+# The type label is what crowdsec/parsers/s01-parse/modsecurity-audit.yaml filters on.
+filenames:
+  - /var/log/modsec/audit.log
+labels:
+  type: modsecurity-audit

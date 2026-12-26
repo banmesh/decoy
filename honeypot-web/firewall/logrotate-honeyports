@@ -1,0 +1,12 @@
+# /etc/logrotate.d/honeyports
+/var/log/honeyports.log {
+    daily
+    rotate 7
+    compress
+    delaycompress
+    missingok
+    notifempty
+    postrotate
+        systemctl kill -s HUP rsyslog.service >/dev/null 2>&1 || true
+    endscript
+}

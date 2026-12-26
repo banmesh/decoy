@@ -1,0 +1,71 @@
+{
+  "hosts": [
+    "^(opnsense|opn|fw|firewall)\\."
+  ],
+  "routes": [
+    {
+      "path": "/|/login|/index\\.php",
+      "method": "POST",
+      "status": 200,
+      "headers": {
+        "Content-Type": "text/html"
+      },
+      "file": "login.html",
+      "vars": {
+        "fields": [
+          {
+            "type": "text",
+            "name": "usernamefld",
+            "placeholder": "Username",
+            "autofocus": true
+          },
+          {
+            "type": "password",
+            "name": "passwordfld",
+            "placeholder": "Password"
+          },
+          {
+            "type": "hidden",
+            "name": "login",
+            "value": "1"
+          }
+        ],
+        "title": "Login | OPNsense",
+        "error": "Username or Password is incorrect",
+        "action": "/",
+        "button": "Login"
+      }
+    },
+    {
+      "path": "/|/login|/index\\.php",
+      "status": 200,
+      "headers": {
+        "Content-Type": "text/html"
+      },
+      "file": "login.html",
+      "vars": {
+        "fields": [
+          {
+            "type": "text",
+            "name": "usernamefld",
+            "placeholder": "Username",
+            "autofocus": true
+          },
+          {
+            "type": "password",
+            "name": "passwordfld",
+            "placeholder": "Password"
+          },
+          {
+            "type": "hidden",
+            "name": "login",
+            "value": "1"
+          }
+        ],
+        "title": "Login | OPNsense",
+        "action": "/",
+        "button": "Login"
+      }
+    }
+  ]
+}

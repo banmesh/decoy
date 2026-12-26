@@ -1,0 +1,6 @@
+# /etc/crowdsec/acquis.d/honeypot-web.yaml
+# Mount ./honeypot-web-logs read-only into the CrowdSec container at /var/log/honeypot-web
+filenames:
+  - /var/log/honeypot-web/access.log
+labels:
+  type: honeypot-web

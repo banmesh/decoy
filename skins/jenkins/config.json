@@ -1,0 +1,46 @@
+{
+  "hosts": [
+    "^(jenkins|ci)\\."
+  ],
+  "routes": [
+    {
+      "path": "/|/login|/index\\.php",
+      "status": 200,
+      "headers": {
+        "Content-Type": "text/html",
+        "X-Jenkins": "2.426.3",
+        "X-Hudson": "1.395"
+      },
+      "file": "login.html",
+      "vars": {
+        "fields": [
+          {
+            "type": "text",
+            "name": "j_username",
+            "placeholder": "Username",
+            "autofocus": true
+          },
+          {
+            "type": "password",
+            "name": "j_password",
+            "placeholder": "Password"
+          },
+          {
+            "type": "hidden",
+            "name": "from",
+            "value": "/"
+          },
+          {
+            "type": "hidden",
+            "name": "Submit",
+            "value": "Sign in"
+          }
+        ],
+        "title": "Sign in [Jenkins]",
+        "heading": "Sign in to Jenkins",
+        "action": "/j_spring_security_check",
+        "button": "Sign in"
+      }
+    }
+  ]
+}

@@ -1,0 +1,85 @@
+{
+  "hosts": [
+    "^(pma|phpmyadmin|db|mysql)\\."
+  ],
+  "routes": [
+    {
+      "path": "/|/login|/index\\.php",
+      "method": "POST",
+      "status": 200,
+      "headers": {
+        "Content-Type": "text/html",
+        "X-Powered-By": "PHP/8.2.15"
+      },
+      "file": "login.html",
+      "vars": {
+        "fields": [
+          {
+            "type": "text",
+            "name": "pma_username",
+            "placeholder": "Username",
+            "autofocus": true
+          },
+          {
+            "type": "password",
+            "name": "pma_password",
+            "placeholder": "Password"
+          },
+          {
+            "type": "hidden",
+            "name": "server",
+            "value": "1"
+          },
+          {
+            "type": "hidden",
+            "name": "target",
+            "value": "index.php"
+          }
+        ],
+        "title": "phpMyAdmin",
+        "heading": "Welcome to phpMyAdmin",
+        "error": "mysqli::real_connect(): (HY000/1045): Access denied for user. Cannot log in to the MySQL server",
+        "action": "/phpmyadmin/index.php",
+        "button": "Log in"
+      }
+    },
+    {
+      "path": "/|/login|/index\\.php",
+      "status": 200,
+      "headers": {
+        "Content-Type": "text/html",
+        "X-Powered-By": "PHP/8.2.15"
+      },
+      "file": "login.html",
+      "vars": {
+        "fields": [
+          {
+            "type": "text",
+            "name": "pma_username",
+            "placeholder": "Username",
+            "autofocus": true
+          },
+          {
+            "type": "password",
+            "name": "pma_password",
+            "placeholder": "Password"
+          },
+          {
+            "type": "hidden",
+            "name": "server",
+            "value": "1"
+          },
+          {
+            "type": "hidden",
+            "name": "target",
+            "value": "index.php"
+          }
+        ],
+        "title": "phpMyAdmin",
+        "heading": "Welcome to phpMyAdmin",
+        "action": "/phpmyadmin/index.php",
+        "button": "Log in"
+      }
+    }
+  ]
+}

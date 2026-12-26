@@ -1,0 +1,43 @@
+{
+  "hosts": [
+    "^(portainer|docker)\\."
+  ],
+  "routes": [
+    {
+      "path": "/|/login|/index\\.php",
+      "method": "POST",
+      "status": 422,
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": "{\"message\":\"Invalid credentials\",\"details\":\"Invalid credentials\"}"
+    },
+    {
+      "path": "/|/login|/index\\.php",
+      "status": 200,
+      "headers": {
+        "Content-Type": "text/html"
+      },
+      "file": "login.html",
+      "vars": {
+        "fields": [
+          {
+            "type": "text",
+            "name": "Username",
+            "placeholder": "Username",
+            "autofocus": true
+          },
+          {
+            "type": "password",
+            "name": "Password",
+            "placeholder": "Password"
+          }
+        ],
+        "title": "Portainer",
+        "heading": "Portainer",
+        "action": "/api/auth",
+        "button": "Login"
+      }
+    }
+  ]
+}

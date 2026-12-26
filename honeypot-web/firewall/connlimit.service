@@ -1,0 +1,18 @@
+# /etc/systemd/system/connlimit.service   (systemctl enable --now connlimit)
+# Applies the per-source connection limit at boot. Adjust the paths and the environment.
+[Unit]
+Description=Per-source connection limit for the web ports
+After=network-pre.target
+Wants=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+Environment=PORTS=80,443
+Environment=LIMIT=100
+#Environment=ALLOW=203.0.113.0/24
+ExecStart=/opt/docker/containers/honeypot-stack/firewall/connlimit.sh apply
+ExecStop=/opt/docker/containers/honeypot-stack/firewall/connlimit.sh remove
+
+[Install]
+WantedBy=multi-user.target

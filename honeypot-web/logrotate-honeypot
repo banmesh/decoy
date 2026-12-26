@@ -1,0 +1,11 @@
+# /etc/logrotate.d/honeypot  (adjust the paths to where you keep the stack)
+/path/to/honeypot-web/honeypot-logs/*.log
+/path/to/honeypot-web/waf-logs/*.log {
+    daily
+    rotate 14
+    compress
+    delaycompress
+    missingok
+    notifempty
+    copytruncate
+}

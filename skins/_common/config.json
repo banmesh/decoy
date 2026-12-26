@@ -1,0 +1,544 @@
+{
+  "routes": [
+    {
+      "path": "/login",
+      "method": "POST",
+      "status": 401,
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": "{\"message\":\"Invalid username or password\"}"
+    },
+    {
+      "path": "/login",
+      "status": 200,
+      "headers": {
+        "Content-Type": "text/html"
+      },
+      "file": "login.html",
+      "vars": {
+        "fields": [
+          {
+            "type": "text",
+            "name": "user",
+            "placeholder": "email or username",
+            "autofocus": true
+          },
+          {
+            "type": "password",
+            "name": "password",
+            "placeholder": "password"
+          }
+        ],
+        "title": "Grafana",
+        "heading": "Welcome to Grafana",
+        "action": "/login",
+        "button": "Log in"
+      }
+    },
+    {
+      "path": "/index\\.php",
+      "method": "POST",
+      "status": 200,
+      "headers": {
+        "Content-Type": "text/html"
+      },
+      "file": "login.html",
+      "vars": {
+        "fields": [
+          {
+            "type": "text",
+            "name": "usernamefld",
+            "placeholder": "Username",
+            "autofocus": true
+          },
+          {
+            "type": "password",
+            "name": "passwordfld",
+            "placeholder": "Password"
+          },
+          {
+            "type": "hidden",
+            "name": "login",
+            "value": "Login"
+          }
+        ],
+        "title": "pfSense - Login",
+        "heading": "pfSense",
+        "error": "Username or Password incorrect",
+        "action": "/index.php",
+        "button": "Sign In"
+      }
+    },
+    {
+      "path": "/index\\.php",
+      "status": 200,
+      "headers": {
+        "Content-Type": "text/html"
+      },
+      "file": "login.html",
+      "vars": {
+        "fields": [
+          {
+            "type": "text",
+            "name": "usernamefld",
+            "placeholder": "Username",
+            "autofocus": true
+          },
+          {
+            "type": "password",
+            "name": "passwordfld",
+            "placeholder": "Password"
+          },
+          {
+            "type": "hidden",
+            "name": "login",
+            "value": "Login"
+          }
+        ],
+        "title": "pfSense - Login",
+        "heading": "pfSense",
+        "action": "/index.php",
+        "button": "Sign In"
+      }
+    },
+    {
+      "path": "/api2/(json|extjs)/.*",
+      "status": 401,
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": "{\"data\":null}"
+    },
+    {
+      "path": "/api/(core|firewall|diagnostics|interfaces|routes|auth_user)/.*",
+      "status": 401,
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": "{\"status\":401,\"message\":\"Authentication Failed\"}"
+    },
+    {
+      "path": "/index\\.php/login",
+      "method": "POST",
+      "status": 200,
+      "headers": {
+        "Content-Type": "text/html",
+        "X-Powered-By": "PHP/8.2.15"
+      },
+      "file": "login.html",
+      "vars": {
+        "fields": [
+          {
+            "type": "text",
+            "name": "user",
+            "placeholder": "Account name or email",
+            "autofocus": true
+          },
+          {
+            "type": "password",
+            "name": "password",
+            "placeholder": "Password"
+          },
+          {
+            "type": "hidden",
+            "name": "timezone",
+            "value": "UTC"
+          },
+          {
+            "type": "hidden",
+            "name": "timezone_offset",
+            "value": "0"
+          }
+        ],
+        "title": "Nextcloud",
+        "heading": "Log in to Nextcloud",
+        "error": "Wrong username or password.",
+        "action": "/index.php/login",
+        "button": "Log in"
+      }
+    },
+    {
+      "path": "/index\\.php/login",
+      "status": 200,
+      "headers": {
+        "Content-Type": "text/html",
+        "X-Powered-By": "PHP/8.2.15"
+      },
+      "file": "login.html",
+      "vars": {
+        "fields": [
+          {
+            "type": "text",
+            "name": "user",
+            "placeholder": "Account name or email",
+            "autofocus": true
+          },
+          {
+            "type": "password",
+            "name": "password",
+            "placeholder": "Password"
+          },
+          {
+            "type": "hidden",
+            "name": "timezone",
+            "value": "UTC"
+          },
+          {
+            "type": "hidden",
+            "name": "timezone_offset",
+            "value": "0"
+          }
+        ],
+        "title": "Nextcloud",
+        "heading": "Log in to Nextcloud",
+        "action": "/index.php/login",
+        "button": "Log in"
+      }
+    },
+    {
+      "path": "/status\\.php",
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": "{\"installed\":true,\"maintenance\":false,\"needsDbUpgrade\":false,\"version\":\"28.0.4.1\",\"versionstring\":\"28.0.4\",\"edition\":\"\",\"productname\":\"Nextcloud\",\"extendedSupport\":false}"
+    },
+    {
+      "path": "/(remote\\.php|public\\.php|ocs)(/.*)?",
+      "status": 401,
+      "headers": {
+        "Content-Type": "application/xml",
+        "WWW-Authenticate": "Basic realm=\"Nextcloud\", charset=\"UTF-8\""
+      },
+      "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><d:error xmlns:d=\"DAV:\" xmlns:s=\"http://sabredav.org/ns\"><s:exception>Sabre\\DAV\\Exception\\NotAuthenticated</s:exception><s:message>No public access to this resource., Username or password was incorrect</s:message></d:error>"
+    },
+    {
+      "path": "/api/health",
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": "{\"commit\":\"a0e7f3d5b2c1\",\"database\":\"ok\",\"version\":\"10.2.3\"}"
+    },
+    {
+      "path": "/api/(user|search|org|orgs|dashboards|datasources|admin|login)(/.*)?",
+      "status": 401,
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": "{\"message\":\"Unauthorized\"}"
+    },
+    {
+      "path": "/j_spring_security_check",
+      "status": 302,
+      "headers": {
+        "X-Jenkins": "2.426.3",
+        "Location": "/loginError"
+      }
+    },
+    {
+      "path": "/loginError",
+      "status": 200,
+      "headers": {
+        "Content-Type": "text/html",
+        "X-Jenkins": "2.426.3"
+      },
+      "file": "login.html",
+      "vars": {
+        "fields": [
+          {
+            "type": "text",
+            "name": "j_username",
+            "placeholder": "Username",
+            "autofocus": true
+          },
+          {
+            "type": "password",
+            "name": "j_password",
+            "placeholder": "Password"
+          },
+          {
+            "type": "hidden",
+            "name": "from",
+            "value": "/"
+          },
+          {
+            "type": "hidden",
+            "name": "Submit",
+            "value": "Sign in"
+          }
+        ],
+        "title": "Error - Jenkins",
+        "heading": "Sign in to Jenkins",
+        "error": "Invalid username or password",
+        "action": "/j_spring_security_check",
+        "button": "Sign in"
+      }
+    },
+    {
+      "path": "/jenkins/?(login)?",
+      "status": 200,
+      "headers": {
+        "Content-Type": "text/html",
+        "X-Jenkins": "2.426.3",
+        "X-Hudson": "1.395"
+      },
+      "file": "login.html",
+      "vars": {
+        "fields": [
+          {
+            "type": "text",
+            "name": "j_username",
+            "placeholder": "Username",
+            "autofocus": true
+          },
+          {
+            "type": "password",
+            "name": "j_password",
+            "placeholder": "Password"
+          },
+          {
+            "type": "hidden",
+            "name": "from",
+            "value": "/"
+          },
+          {
+            "type": "hidden",
+            "name": "Submit",
+            "value": "Sign in"
+          }
+        ],
+        "title": "Sign in [Jenkins]",
+        "heading": "Sign in to Jenkins",
+        "action": "/j_spring_security_check",
+        "button": "Sign in"
+      }
+    },
+    {
+      "path": "/(script|api/json|asynchPeople|computer)/?",
+      "status": 403,
+      "headers": {
+        "Content-Type": "text/html",
+        "X-Jenkins": "2.426.3"
+      },
+      "body": "<html><head><title>Authentication required</title></head><body>Authentication required</body></html>"
+    },
+    {
+      "path": "(?i)/(phpmyadmin|pma|mysql|myadmin|dbadmin)(/(index\\.php)?)?",
+      "method": "POST",
+      "status": 200,
+      "headers": {
+        "Content-Type": "text/html",
+        "X-Powered-By": "PHP/8.2.15"
+      },
+      "file": "login.html",
+      "vars": {
+        "fields": [
+          {
+            "type": "text",
+            "name": "pma_username",
+            "placeholder": "Username",
+            "autofocus": true
+          },
+          {
+            "type": "password",
+            "name": "pma_password",
+            "placeholder": "Password"
+          },
+          {
+            "type": "hidden",
+            "name": "server",
+            "value": "1"
+          },
+          {
+            "type": "hidden",
+            "name": "target",
+            "value": "index.php"
+          }
+        ],
+        "title": "phpMyAdmin",
+        "heading": "Welcome to phpMyAdmin",
+        "error": "mysqli::real_connect(): (HY000/1045): Access denied for user. Cannot log in to the MySQL server",
+        "action": "/phpmyadmin/index.php",
+        "button": "Log in"
+      }
+    },
+    {
+      "path": "(?i)/(phpmyadmin|pma|mysql|myadmin|dbadmin)(/(index\\.php)?)?",
+      "status": 200,
+      "headers": {
+        "Content-Type": "text/html",
+        "X-Powered-By": "PHP/8.2.15"
+      },
+      "file": "login.html",
+      "vars": {
+        "fields": [
+          {
+            "type": "text",
+            "name": "pma_username",
+            "placeholder": "Username",
+            "autofocus": true
+          },
+          {
+            "type": "password",
+            "name": "pma_password",
+            "placeholder": "Password"
+          },
+          {
+            "type": "hidden",
+            "name": "server",
+            "value": "1"
+          },
+          {
+            "type": "hidden",
+            "name": "target",
+            "value": "index.php"
+          }
+        ],
+        "title": "phpMyAdmin",
+        "heading": "Welcome to phpMyAdmin",
+        "action": "/phpmyadmin/index.php",
+        "button": "Log in"
+      }
+    },
+    {
+      "path": "/api/auth",
+      "status": 422,
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": "{\"message\":\"Invalid credentials\",\"details\":\"Invalid credentials\"}"
+    },
+    {
+      "path": "/api/(system/status|status)",
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "body": "{\"Version\":\"2.19.4\",\"InstanceID\":\"a8c4e1f2-6b7d-4c3a-9e10-5d2f7b8a1c34\"}"
+    },
+    {
+      "path": "/wp-login\\.php",
+      "method": "POST",
+      "status": 200,
+      "headers": {
+        "Content-Type": "text/html",
+        "X-Powered-By": "PHP/7.4.33"
+      },
+      "file": "login.html",
+      "vars": {
+        "fields": [
+          {
+            "type": "text",
+            "name": "log",
+            "placeholder": "Username or Email Address",
+            "autofocus": true
+          },
+          {
+            "type": "password",
+            "name": "pwd",
+            "placeholder": "Password"
+          },
+          {
+            "type": "hidden",
+            "name": "redirect_to",
+            "value": "/wp-admin/"
+          }
+        ],
+        "title": "Log In \u2039 Portal \u2014 WordPress",
+        "heading": "WordPress",
+        "error_prefix": "Error:",
+        "error": "The username or password you entered is incorrect.",
+        "action": "/wp-login.php",
+        "button": "Log In"
+      }
+    },
+    {
+      "path": "/wp-login\\.php",
+      "status": 200,
+      "headers": {
+        "Content-Type": "text/html",
+        "X-Powered-By": "PHP/7.4.33"
+      },
+      "file": "login.html",
+      "vars": {
+        "fields": [
+          {
+            "type": "text",
+            "name": "log",
+            "placeholder": "Username or Email Address",
+            "autofocus": true
+          },
+          {
+            "type": "password",
+            "name": "pwd",
+            "placeholder": "Password"
+          },
+          {
+            "type": "hidden",
+            "name": "redirect_to",
+            "value": "/wp-admin/"
+          }
+        ],
+        "title": "Log In \u2039 Portal \u2014 WordPress",
+        "generator": "WordPress 6.2.2",
+        "heading": "WordPress",
+        "action": "/wp-login.php",
+        "button": "Log In"
+      }
+    },
+    {
+      "path": "/xmlrpc\\.php",
+      "method": "POST",
+      "status": 200,
+      "headers": {
+        "Content-Type": "text/xml",
+        "X-Powered-By": "PHP/7.4.33"
+      },
+      "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><methodResponse><fault><value><struct><member><name>faultCode</name><value><int>403</int></value></member><member><name>faultString</name><value><string>Incorrect username or password.</string></value></member></struct></value></fault></methodResponse>"
+    },
+    {
+      "path": "/xmlrpc\\.php",
+      "status": 405,
+      "headers": {
+        "Content-Type": "text/xml",
+        "X-Powered-By": "PHP/7.4.33"
+      },
+      "body": "XML-RPC server accepts POST requests only."
+    },
+    {
+      "path": "/(admin|administrator)/?",
+      "status": 200,
+      "headers": {
+        "Content-Type": "text/html"
+      },
+      "file": "login.html",
+      "vars": {
+        "fields": [
+          {
+            "type": "text",
+            "name": "username",
+            "placeholder": "Username",
+            "autofocus": true
+          },
+          {
+            "type": "password",
+            "name": "password",
+            "placeholder": "Password"
+          }
+        ],
+        "title": "Admin Login",
+        "action": "/admin/",
+        "button": "Sign in"
+      }
+    }
+  ],
+  "default": {
+    "status": 200,
+    "headers": {
+      "Content-Type": "text/html"
+    },
+    "body": "<html><head><title>Login</title></head><body>It works</body></html>"
+  }
+}

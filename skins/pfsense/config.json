@@ -1,0 +1,73 @@
+{
+  "hosts": [
+    "^(pfsense|pf)\\."
+  ],
+  "routes": [
+    {
+      "path": "/|/login|/index\\.php",
+      "method": "POST",
+      "status": 200,
+      "headers": {
+        "Content-Type": "text/html"
+      },
+      "file": "login.html",
+      "vars": {
+        "fields": [
+          {
+            "type": "text",
+            "name": "usernamefld",
+            "placeholder": "Username",
+            "autofocus": true
+          },
+          {
+            "type": "password",
+            "name": "passwordfld",
+            "placeholder": "Password"
+          },
+          {
+            "type": "hidden",
+            "name": "login",
+            "value": "Login"
+          }
+        ],
+        "title": "pfSense - Login",
+        "heading": "pfSense",
+        "error": "Username or Password incorrect",
+        "action": "/index.php",
+        "button": "Sign In"
+      }
+    },
+    {
+      "path": "/|/login|/index\\.php",
+      "status": 200,
+      "headers": {
+        "Content-Type": "text/html"
+      },
+      "file": "login.html",
+      "vars": {
+        "fields": [
+          {
+            "type": "text",
+            "name": "usernamefld",
+            "placeholder": "Username",
+            "autofocus": true
+          },
+          {
+            "type": "password",
+            "name": "passwordfld",
+            "placeholder": "Password"
+          },
+          {
+            "type": "hidden",
+            "name": "login",
+            "value": "Login"
+          }
+        ],
+        "title": "pfSense - Login",
+        "heading": "pfSense",
+        "action": "/index.php",
+        "button": "Sign In"
+      }
+    }
+  ]
+}

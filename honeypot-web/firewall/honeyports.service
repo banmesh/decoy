@@ -1,0 +1,17 @@
+# /etc/systemd/system/honeyports.service   (systemctl enable --now honeyports)
+# Re-applies the iptables honeyports after Docker has set up its own chains, on every boot.
+# Adjust the path and the ALLOW list. Not needed for the nft version if you include it from /etc/nftables.conf.
+[Unit]
+Description=Honeyports (iptables LOG chain for CrowdSec)
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+Environment="ALLOW=203.0.113.5"
+ExecStart=/opt/docker/containers/honeypot-stack/firewall/honeyports-iptables.sh apply
+ExecStop=/opt/docker/containers/honeypot-stack/firewall/honeyports-iptables.sh remove
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,85 @@
+{
+  "hosts": [
+    "^(cloud|nextcloud|owncloud|files)\\."
+  ],
+  "routes": [
+    {
+      "path": "/|/login|/index\\.php",
+      "method": "POST",
+      "status": 200,
+      "headers": {
+        "Content-Type": "text/html",
+        "X-Powered-By": "PHP/8.2.15"
+      },
+      "file": "login.html",
+      "vars": {
+        "fields": [
+          {
+            "type": "text",
+            "name": "user",
+            "placeholder": "Account name or email",
+            "autofocus": true
+          },
+          {
+            "type": "password",
+            "name": "password",
+            "placeholder": "Password"
+          },
+          {
+            "type": "hidden",
+            "name": "timezone",
+            "value": "UTC"
+          },
+          {
+            "type": "hidden",
+            "name": "timezone_offset",
+            "value": "0"
+          }
+        ],
+        "title": "Nextcloud",
+        "heading": "Log in to Nextcloud",
+        "error": "Wrong username or password.",
+        "action": "/index.php/login",
+        "button": "Log in"
+      }
+    },
+    {
+      "path": "/|/login|/index\\.php",
+      "status": 200,
+      "headers": {
+        "Content-Type": "text/html",
+        "X-Powered-By": "PHP/8.2.15"
+      },
+      "file": "login.html",
+      "vars": {
+        "fields": [
+          {
+            "type": "text",
+            "name": "user",
+            "placeholder": "Account name or email",
+            "autofocus": true
+          },
+          {
+            "type": "password",
+            "name": "password",
+            "placeholder": "Password"
+          },
+          {
+            "type": "hidden",
+            "name": "timezone",
+            "value": "UTC"
+          },
+          {
+            "type": "hidden",
+            "name": "timezone_offset",
+            "value": "0"
+          }
+        ],
+        "title": "Nextcloud",
+        "heading": "Log in to Nextcloud",
+        "action": "/index.php/login",
+        "button": "Log in"
+      }
+    }
+  ]
+}
