@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # Build: latest Go 1.x on Alpine, so standard library fixes arrive with each rebuild.
-FROM golang:1 AS build
+FROM golang:1-alpine AS build
 RUN apk update && apk upgrade --no-cache
 WORKDIR /src
 COPY go.mod *.go ./
