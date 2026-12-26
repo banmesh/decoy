@@ -21,7 +21,7 @@ Internet -> Traefik (+ crowdsec-bouncer) -> honeypot-waf:8080 -> honeypot:80 -> 
 | `crowdsec/parsers/s01-parse/modsecurity-audit.yaml` | `/etc/crowdsec/parsers/s01-parse/` |
 | `crowdsec/scenarios/*.yaml` | `/etc/crowdsec/scenarios/` |
 | `crowdsec/profiles.yaml` | `/etc/crowdsec/profiles.yaml` (merge with yours; honeypot profiles go first) |
-| `logrotate-honeypot` | `/etc/logrotate.d/honeypot` (fix the paths) || copy to `.env` (ports and names for the optional traps) |
+| `logrotate-honeypot` | `/etc/logrotate.d/honeypot` (fix the paths) |
 | `crowdsec/optional/acquis.d/*.yaml` | `/etc/crowdsec/acquis.d/` (only for the traps you enable) |
 | `crowdsec/optional/parsers/s00-raw/*.yaml` | `/etc/crowdsec/parsers/s00-raw/` (honeyports only) |
 | optional TLS fingerprint proxy (Go) |
@@ -162,20 +162,4 @@ cscli alerts list; cscli decisions list               # test from a different IP
   logs private (the `.gitignore` already excludes them).
 - **WAF is DetectionOnly** so attackers keep interacting. Switch `MODSEC_RULE_ENGINE=On` to block at anomaly
   score 10.
-
-## What was tested (locally, not on your server)
-
-- ban on connect: unit tests for the policy and the notifier, and a live run of the whole chain on loopback with injected public-source packets: tlsfp passive -> reputation -> a real CrowdSec LAPI. Listed addresses with a validated handshake (one of them with the hello split into 3 out-of-order segments) got a 24 h ban; an unlisted address that visited 25 times, a forged hello without a handshake and a forged hello with a wrong acknowledgement number got nothing. Not tested: the firewall bouncer picking the decision up (that part is the standard CrowdSec chain), a real NIC, Docker.
-- tlsfp passive mode: unit tests, fuzzers (`FuzzParsePacket`, `FuzzScanStream`, `FuzzPassiveEngine`) and live loopback tests, see "Passive mode" above.
-- tlsfp: unit and end-to-end tests with `-race` (including the shared connection cap, the per-IP limit, no goroutine started over the cap, malformed hellos), Go fuzz targets `FuzzParseHandshake`, `FuzzFingerprints`, `FuzzReadHello` (run `go test -fuzz FuzzReadHello -fuzztime 5m` in `tlsfp/`; about 1.4M executions without a finding), real curl/Python clients, CrowdSec parser + `File()` scenario on sample logs. `firewall/connlimit.sh` was tested live on localhost with both nft and iptables (limit, per-source independence, release, allowlist), not from a remote host. Not tested: Docker build, Traefik behind PROXY protocol, JA4 part c against a published vector.
-
-Honeyports: both backends were loaded on a live kernel here: the nft table and the iptables/ip6tables chain logged a real connection to a trap port, the allowlist and re-apply/remove worked (one INPUT jump, clean removal), and the real kernel lines fired `honeyport-scan` through the parser. Not tested: reboot persistence, rsyslog, journald.
-
-- `nginx.conf` on a real nginx 1.28.0 build (with realip): config check, then 58 requests through the front
-  server covering every page, API stub, POST failure answer, content type, redirect and header listed above;
-  every access-log line parsed as valid JSON with POST bodies and the Basic-auth header captured.
-- `honeypot-bait`: 37 requests (24 bait, 13 not) against CrowdSec 1.8.2, all classified as intended.
-- `modsecurity-audit` parser and the five scenarios: 4 real audit lines from your WAF (correct source IP,
-  URI and `rule_ids`, no scenario fires, as expected for 920xxx-only noise) plus 32 synthetic transactions
-  (each scenario fires for exactly the intended IP; repeated protocol noise and a clean entry do not).
 
