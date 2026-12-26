@@ -1,19 +1,54 @@
-# Merge into honeypot-web-stack. The nginx service must join the "decoy" network too,
+# Merge into honeypot-stack. The nginx service must join the "decoy" network too,
 # in addition to the networks it already has.
 services:
   decoy:
     build: ./decoy
+    image: local/decoy
     restart: unless-stopped
     environment:
       SKINS_DIR: /skins
+      NAMES_FILE: /names/names.json   # remove to turn the name list off
+      UNMATCHED: ""                   # "", "rotate" or a skin name
     volumes:
       - ./decoy/skins:/skins:ro
+      - decoy-names:/names:ro
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
     mem_limit: 128m
     pids_limit: 100
     networks: [decoy]
+
+  # Option A: read acme.json. No network at all.
+  decoy-sync:
+    image: local/decoy
+    restart: unless-stopped
+    command: ["sync", "-acme", "/acme.json", "-every", "5m"]
+    user: "0"   # acme.json is root-owned, mode 600
+    network_mode: none
+    volumes:
+      - /path/to/acme.json:/acme.json:ro   # adjust
+      - decoy-names:/names
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  # Option B: ask the Traefik API instead. Replace command, network_mode and the
+  # acme.json volume above with:
+  #   command: ["sync", "-traefik", "http://traefik:8080", "-service", "honeypot", "-every", "5m"]
+  #   networks: [proxy]
+
+  # Option C: PEM certificate folders (Caddy, Nginx Proxy Manager, certbot).
+  # Keep network_mode: none, mount the folders read-only and use for example:
+  #   command: ["sync", "-certs", "/certs/caddy", "-certs", "/certs/le", "-every", "5m"]
+  #   volumes:
+  #     - /path/to/caddy/data/caddy/certificates:/certs/caddy:ro
+  #     - /path/to/npm/letsencrypt:/certs/le:ro   # whole folder, live/ links into archive/
+  #     - decoy-names:/names
+  # Options can be combined: add -acme to the same command.
+
+volumes:
+  decoy-names:
 
 networks:
   decoy:

@@ -132,6 +132,39 @@ Save as `skins/nas/config.json`:
 
 `vars` understood by `login.html`: `title`, `heading`, `generator`, `error`, `error_prefix`, `action`, `button`, `fields`. A field of type `select` takes `options` with `value` and `label`.
 
+## Hostnames from Traefik (optional)
+
+`decoy sync` collects hostnames and writes `names.json`. `decoy` reads only that file, so it never sees private keys or the Traefik API.
+
+| Source | Flag | Notes |
+|---|---|---|
+| Certificates | `-acme /acme.json` | Includes names of your real services. Wildcards are skipped |
+| PEM folders | `-certs /certs/x` (repeatable) | Unexpired server certificates, including your real services |
+| Traefik API | `-traefik http://traefik:8080` | Needs the API enabled and reachable. `-service honeypot` limits it to honeypot routers |
+
+Other flags: `-out` (default `/names/names.json`) and `-every 5m` (without it, sync runs once).
+
+Typical folders for `-certs` (check your own volume mounts):
+
+| Software | Folder |
+|---|---|
+| Caddy | `<data>/caddy/certificates` |
+| Nginx Proxy Manager | its `letsencrypt` folder, plus `data/custom_ssl` for uploaded certificates |
+| certbot / plain nginx | `/etc/letsencrypt` |
+
+Sync runs as root with all capabilities dropped, so it cannot read files that are closed to other users and owned by someone else (a native Caddy install, for example). Run `decoy-sync` as that user instead.
+
+`compose.snippet.yml` has all three variants. Set the `acme.json` path, or switch to option B and check the service and network names.
+
+Settings on `decoy`:
+
+| Variable | Meaning |
+|---|---|
+| `NAMES_FILE` | Path to `names.json`. Unset turns the feature off |
+| `UNMATCHED` | Skin for a listed name that matches no `hosts` regex: empty = fallback, `rotate` = a fixed pick per name (changes if skins are added or removed), or a skin name |
+
+`decoy` logs each assignment (`name git.example.com -> (fallback)`) and marks requests with `known_host`.
+
 ## Reload
 
 Changes under `skins/` are picked up within about 2 seconds. If the new config is invalid (bad JSON, unknown field, broken regex or template), the old one stays active:
