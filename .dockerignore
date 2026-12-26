@@ -132,3 +132,8 @@ Network Trash Folder
 Temporary Items
 .apdisk
 
+/.woodpecker/
+/honeypot-web/
+/scripts/
+/skins/
+/README.md
