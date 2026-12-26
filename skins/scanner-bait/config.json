@@ -1,0 +1,86 @@
+{
+  "routes": [
+    {
+      "path": "/\\.env(\\..*)?|/.*/\\.env(\\..*)?",
+      "status": 404,
+      "headers": { "Content-Type": "text/html", "Server": "nginx/1.24.0" },
+      "body": "<html><head><title>404 Not Found</title></head><body><center><h1>404 Not Found</h1></center><hr><center>nginx/1.24.0</center></body></html>"
+    },
+    {
+      "path": "/(wp-config|config|configuration|settings|local|database|db|credentials|secrets)\\.(php|json|yml|yaml|ini|conf|bak|old|save|swp|txt)",
+      "status": 404,
+      "headers": { "Content-Type": "text/html", "Server": "nginx/1.24.0" },
+      "body": "<html><head><title>404 Not Found</title></head><body><center><h1>404 Not Found</h1></center><hr><center>nginx/1.24.0</center></body></html>"
+    },
+    {
+      "path": "/actuator(/.*)?",
+      "status": 404,
+      "headers": { "Content-Type": "application/json", "Server": "nginx/1.24.0" },
+      "body": "{\"timestamp\":\"2026-01-01T00:00:00.000+00:00\",\"status\":404,\"error\":\"Not Found\",\"path\":\"/actuator\"}"
+    },
+    {
+      "path": "/actuator/(env|heapdump|logfile|mappings|beans|configprops|trace|shutdown)",
+      "status": 401,
+      "headers": { "Content-Type": "application/json", "Server": "nginx/1.24.0" },
+      "body": "{\"timestamp\":\"2026-01-01T00:00:00.000+00:00\",\"status\":401,\"error\":\"Unauthorized\",\"path\":\"/actuator\"}"
+    },
+    {
+      "path": "/(backup|dump|database|db|site|www|html|mysql|sql)(\\.(sql|tar|tar\\.gz|tgz|zip|rar|7z|gz|bz2))?",
+      "status": 404,
+      "headers": { "Content-Type": "text/html", "Server": "nginx/1.24.0" },
+      "body": "<html><head><title>404 Not Found</title></head><body><center><h1>404 Not Found</h1></center><hr><center>nginx/1.24.0</center></body></html>"
+    },
+    {
+      "path": "/(admin|adminer|adminer\\.php|phpmyadmin|pma|myadmin|dbadmin|mysqladmin)(/.*)?",
+      "status": 404,
+      "headers": { "Content-Type": "text/html", "Server": "nginx/1.24.0" },
+      "body": "<html><head><title>404 Not Found</title></head><body><center><h1>404 Not Found</h1></center><hr><center>nginx/1.24.0</center></body></html>"
+    },
+    {
+      "path": "/wp-json(/.*)?",
+      "status": 404,
+      "headers": { "Content-Type": "application/json", "Server": "nginx/1.24.0" },
+      "body": "{\"code\":\"rest_no_route\",\"message\":\"No route was found matching the URL and request method.\",\"data\":{\"status\":404}}"
+    },
+    {
+      "path": "/wp-json/wp/v2/users(/.*)?",
+      "status": 200,
+      "headers": { "Content-Type": "application/json", "Server": "nginx/1.24.0" },
+      "body": "[{\"id\":1,\"name\":\"admin\",\"url\":\"\",\"description\":\"\",\"link\":\"https://example.com/author/admin/\",\"slug\":\"admin\",\"meta\":[],\"_links\":{\"self\":[{\"href\":\"https://example.com/wp-json/wp/v2/users/1\"}]}}]"
+    },
+    {
+      "path": "/wp-admin(/.*)?",
+      "status": 302,
+      "headers": { "Location": "/wp-login.php", "Server": "nginx/1.24.0" }
+    },
+    {
+      "path": "/(\\.git|CVS|svn)(/.*)?",
+      "status": 404,
+      "headers": { "Content-Type": "text/html", "Server": "nginx/1.24.0" },
+      "body": "<html><head><title>404 Not Found</title></head><body><center><h1>404 Not Found</h1></center><hr><center>nginx/1.24.0</center></body></html>"
+    },
+    {
+      "path": "/phpinfo(\\.php)?",
+      "status": 404,
+      "headers": { "Content-Type": "text/html", "Server": "nginx/1.24.0" },
+      "body": "<html><head><title>404 Not Found</title></head><body><center><h1>404 Not Found</h1></center><hr><center>nginx/1.24.0</center></body></html>"
+    },
+    {
+      "path": "/(server-status|server-info|_profiler|_wdt|debug|trace)(/.*)?",
+      "status": 404,
+      "headers": { "Content-Type": "text/html", "Server": "nginx/1.24.0" },
+      "body": "<html><head><title>404 Not Found</title></head><body><center><h1>404 Not Found</h1></center><hr><center>nginx/1.24.0</center></body></html>"
+    },
+    {
+      "path": "/(health|healthz|status|ping|ready|live)(/.*)?",
+      "status": 200,
+      "headers": { "Content-Type": "application/json", "Server": "nginx/1.24.0" },
+      "body": "{\"status\":\"ok\"}"
+    }
+  ],
+  "default": {
+    "status": 404,
+    "headers": { "Content-Type": "text/html", "Server": "nginx/1.24.0" },
+    "body": "<html><head><title>404 Not Found</title></head><body><center><h1>404 Not Found</h1></center><hr><center>nginx/1.24.0</center></body></html>"
+  }
+}

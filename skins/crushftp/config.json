@@ -1,0 +1,58 @@
+{
+  "hosts": ["^(ftp|crushftp|files|transfer)\\."],
+  "routes": [
+    {
+      "method": "POST",
+      "path": "/WebInterface(/.*)?",
+      "status": 200,
+      "headers": {
+        "Content-Type": "text/html; charset=utf-8",
+        "Server": "CrushFTP",
+        "X-CrushFTP-Version": "10.7.1"
+      },
+      "file": "login.html",
+      "vars": {
+        "title": "CrushFTP WebInterface",
+        "heading": "CrushFTP",
+        "error": "Invalid username or password.",
+        "action": "/WebInterface/function/",
+        "button": "Login",
+        "fields": [
+          { "type": "text", "name": "username", "placeholder": "Username", "autofocus": true },
+          { "type": "password", "name": "password", "placeholder": "Password" }
+        ]
+      }
+    },
+    {
+      "path": "/WebInterface(/.*)?",
+      "status": 200,
+      "headers": {
+        "Content-Type": "text/html; charset=utf-8",
+        "Server": "CrushFTP",
+        "X-CrushFTP-Version": "10.7.1"
+      },
+      "file": "login.html",
+      "vars": {
+        "title": "CrushFTP WebInterface",
+        "heading": "CrushFTP",
+        "action": "/WebInterface/function/",
+        "button": "Login",
+        "fields": [
+          { "type": "text", "name": "username", "placeholder": "Username", "autofocus": true },
+          { "type": "password", "name": "password", "placeholder": "Password" }
+        ]
+      }
+    },
+    {
+      "path": "/WebInterface/function(/.*)?",
+      "status": 401,
+      "headers": { "Content-Type": "application/json", "Server": "CrushFTP" },
+      "body": "{\"response_status\":\"ERROR\",\"response_message\":\"Unauthorized\"}"
+    }
+  ],
+  "default": {
+    "status": 404,
+    "headers": { "Content-Type": "text/html", "Server": "CrushFTP" },
+    "body": "<html><head><title>404 Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+  }
+}

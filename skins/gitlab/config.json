@@ -1,0 +1,86 @@
+{
+  "hosts": ["^(git|gitlab|code|repo)\\."],
+  "routes": [
+    {
+      "method": "POST",
+      "path": "/users/sign_in",
+      "status": 200,
+      "headers": {
+        "Content-Type": "text/html; charset=utf-8",
+        "Server": "nginx",
+        "X-Content-Type-Options": "nosniff"
+      },
+      "file": "login.html",
+      "vars": {
+        "title": "Sign in · GitLab",
+        "heading": "GitLab",
+        "error": "Invalid login or password.",
+        "action": "/users/sign_in",
+        "button": "Sign in",
+        "fields": [
+          { "type": "text", "name": "user[login]", "placeholder": "Username or email", "autofocus": true },
+          { "type": "password", "name": "user[password]", "placeholder": "Password" },
+          { "type": "hidden", "name": "user[remember_me]", "value": "0" }
+        ]
+      }
+    },
+    {
+      "path": "/users/sign_in",
+      "status": 200,
+      "headers": {
+        "Content-Type": "text/html; charset=utf-8",
+        "Server": "nginx",
+        "X-Content-Type-Options": "nosniff"
+      },
+      "file": "login.html",
+      "vars": {
+        "title": "Sign in · GitLab",
+        "heading": "GitLab",
+        "action": "/users/sign_in",
+        "button": "Sign in",
+        "fields": [
+          { "type": "text", "name": "user[login]", "placeholder": "Username or email", "autofocus": true },
+          { "type": "password", "name": "user[password]", "placeholder": "Password" },
+          { "type": "hidden", "name": "user[remember_me]", "value": "0" }
+        ]
+      }
+    },
+    {
+      "path": "/api/v4(/.*)?",
+      "status": 401,
+      "headers": {
+        "Content-Type": "application/json",
+        "Server": "nginx"
+      },
+      "body": "{\"message\":\"401 Unauthorized\"}"
+    },
+    {
+      "path": "/api/v4/version",
+      "status": 200,
+      "headers": { "Content-Type": "application/json", "Server": "nginx" },
+      "body": "{\"version\":\"16.11.5\",\"revision\":\"a1b2c3d4\"}"
+    },
+    {
+      "path": "/-/health(/.*)?",
+      "status": 200,
+      "headers": { "Content-Type": "application/json", "Server": "nginx" },
+      "body": "{\"status\":\"ok\"}"
+    },
+    {
+      "path": "/-/metrics(/.*)?",
+      "status": 200,
+      "headers": { "Content-Type": "text/plain; version=0.0.4", "Server": "nginx" },
+      "body": "# HELP gitlab_build_info Build information\n# TYPE gitlab_build_info gauge\ngitlab_build_info{version=\"16.11.5\"} 1\n"
+    },
+    {
+      "path": "/admin(/.*)?",
+      "status": 302,
+      "headers": { "Location": "/users/sign_in", "Server": "nginx" }
+    }
+  ],
+  "default": {
+    "status": 404,
+    "headers": { "Content-Type": "text/html", "Server": "nginx" },
+    "body": "<html><head><title>404 Not Found</title></head><body><center><h1>404 Not Found</h1></center><hr><center>nginx</center></body></html>"
+  }
+}

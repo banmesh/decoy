@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"hash/fnv"
 	"html/template"
+	"io"
 	"io/fs"
 	"log"
 	"net"
@@ -19,6 +20,9 @@ import (
 	"strings"
 	"sync/atomic"
 	"time"
+
+	"decoy/internal/config"
+	logger "decoy/internal/log"
 )
 
 type Route struct {
@@ -29,6 +33,7 @@ type Route struct {
 	File    string            `json:"file"` // template in templates/
 	Body    string            `json:"body"` // inline body, used if file is empty
 	Vars    map[string]any    `json:"vars"` // values for the template
+	NoLog   bool              `json:"nolog,omitempty"`
 	re      *regexp.Regexp
 }
 
@@ -55,6 +60,8 @@ type State struct {
 var (
 	current atomic.Pointer[State]
 	events  = log.New(os.Stdout, "", 0)
+	reqLog  *logger.Logger // set in main() when logging is enabled
+	cfg     *config.Config
 )
 
 // load reads every skin. Any error rejects the whole set.
@@ -252,11 +259,24 @@ func handle(w http.ResponseWriter, r *http.Request) {
 	if h, _, err := net.SplitHostPort(host); err == nil {
 		host = h
 	}
+	host = strings.ToLower(host)
 	st := current.Load()
-	s := st.pick(strings.ToLower(host))
-	_, known := st.known[strings.ToLower(host)]
+	s, known := st.pickRequest(host, r)
 
 	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
+
+	// Capture raw body (bounded) before ParseForm consumes it.
+	var rawBody []byte
+	if cfg != nil && cfg.LogBodyBytes > 0 {
+		rawBody, _ = io.ReadAll(io.LimitReader(r.Body, int64(cfg.LogBodyBytes)))
+		// Restore the body so ParseForm and handlers still see it.
+		// If the body was longer than the cap, we only restore what we read;
+		// the remainder is gone, which is acceptable for a honeypot that
+		// only parses forms. If you need full fidelity, read up to 64<<10
+		// into a buffer instead and slice for logging.
+		r.Body = io.NopCloser(io.MultiReader(bytes.NewReader(rawBody), r.Body))
+	}
+
 	_ = r.ParseForm() // a bad body still gets logged and answered
 	form := map[string]string{}
 	for k, v := range r.PostForm {
@@ -267,7 +287,12 @@ func handle(w http.ResponseWriter, r *http.Request) {
 	user, pass, basic := r.BasicAuth()
 
 	status := http.StatusOK
+	skipLog := false
+
 	defer func() {
+		if skipLog {
+			return
+		}
 		ev := map[string]any{
 			"time": time.Now().UTC().Format(time.RFC3339), "ip": r.Header.Get("X-Real-IP"),
 			"skin": s.name, "host": clip(host), "method": r.Method, "uri": clip(r.RequestURI),
@@ -279,8 +304,38 @@ func handle(w http.ResponseWriter, r *http.Request) {
 		if basic {
 			ev["basic_user"], ev["basic_pass"] = clip(user), clip(pass)
 		}
-		b, _ := json.Marshal(ev)
-		events.Print(string(b))
+
+		// Body (bounded, already captured above)
+		if cfg != nil && cfg.LogBodyBytes > 0 && len(rawBody) > 0 {
+			b := rawBody
+			if len(b) > cfg.LogBodyBytes {
+				b = b[:cfg.LogBodyBytes]
+			}
+			ev["body"] = clipN(string(b), cfg.LogBodyBytes)
+			ev["body_bytes"] = len(rawBody) // actual size, even if truncated
+		}
+
+		// Headers (opt-in)
+		if cfg != nil && cfg.LogHeaders {
+			h := make(map[string]string, len(r.Header))
+			for k, v := range r.Header {
+				h[k] = clip(strings.Join(v, ","))
+			}
+			// Never log credentials even if headers are enabled.
+			for _, k := range []string{"Authorization", "Cookie", "Proxy-Authorization"} {
+				if _, ok := h[k]; ok {
+					h[k] = "(redacted)"
+				}
+			}
+			ev["headers"] = h
+		}
+
+		if reqLog != nil {
+			reqLog.Event("request", ev)
+		} else {
+			b, _ := json.Marshal(ev)
+			events.Print(string(b))
+		}
 	}()
 
 	for k, v := range s.Headers {
@@ -289,6 +344,14 @@ func handle(w http.ResponseWriter, r *http.Request) {
 
 	// route order: this skin, then _common; static files; then the default
 	owner, route := s, find(s, r)
+	if route == nil {
+		// try other skins' routes by path before _common
+		if cfg != nil && cfg.PathFallback {
+			if ps := st.pickByPath(r); ps != nil && ps != s {
+				owner, route = ps, find(ps, r)
+			}
+		}
+	}
 	if route == nil {
 		owner, route = st.common, find(st.common, r)
 	}
@@ -310,6 +373,8 @@ func handle(w http.ResponseWriter, r *http.Request) {
 		owner, route = st.common, &st.common.Default
 	}
 
+	skipLog = route.NoLog
+
 	body := []byte(route.Body)
 	if t := owner.tmpl[route.File]; t != nil {
 		var buf bytes.Buffer
@@ -328,11 +393,88 @@ func handle(w http.ResponseWriter, r *http.Request) {
 	w.Write(body)
 }
 
+func clipN(s string, n int) string {
+	if n > 0 && len(s) > n {
+		return s[:n]
+	}
+	return s
+}
+
+// pickByPath returns the first skin whose route matches the request.
+func (st *State) pickByPath(r *http.Request) *Skin {
+	for _, s := range st.skins {
+		if find(s, r) != nil {
+			return s
+		}
+	}
+	if find(st.common, r) != nil {
+		return st.common
+	}
+	return nil
+}
+
+// pickRequest selects a skin: known host, then hostRe, then path fallback.
+// Returns the skin and whether the host was explicitly listed in NAMES_FILE.
+func (st *State) pickRequest(host string, r *http.Request) (*Skin, bool) {
+	if s, listed := st.known[host]; listed {
+		if s != nil {
+			return s, true
+		}
+		return st.common, true // listed but explicitly fallback
+	}
+	for _, s := range st.skins {
+		for _, re := range s.hostRe {
+			if re.MatchString(host) {
+				return s, false
+			}
+		}
+	}
+	if cfg != nil && cfg.PathFallback {
+		if s := st.pickByPath(r); s != nil {
+			return s, false
+		}
+	}
+	return st.common, false
+}
+
 func main() {
+
+	// Subcommands don't need the request logger; dispatch them first.
 	if len(os.Args) > 1 && os.Args[1] == "sync" {
 		runSync(os.Args[2:])
 		return
 	}
+
+	loaded, err := config.Load()
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "decoy: %v\n", err)
+		os.Exit(1)
+	}
+
+	cfg = loaded
+
+	if cfg.LogEnabled {
+		if dir := filepath.Dir(cfg.LogPath); dir != "" && dir != "." {
+			if err := os.MkdirAll(dir, 0o755); err != nil {
+				fmt.Fprintf(os.Stderr, "decoy: mkdir log dir: %v\n", err)
+				os.Exit(1)
+			}
+		}
+		lg, err := logger.Open(cfg.LogPath, cfg.LogMaxBytes, cfg.LogMaxFiles)
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "decoy: open log: %v\n", err)
+			os.Exit(1)
+		}
+		reqLog = lg
+		defer func() {
+			if err := lg.Close(); err != nil {
+				fmt.Fprintf(os.Stderr, "decoy: close log: %v\n", err)
+			}
+		}()
+	} else {
+		log.Printf("logging disabled")
+	}
+
 	dir := "skins"
 	if v := os.Getenv("SKINS_DIR"); v != "" {
 		dir = v
@@ -348,5 +490,6 @@ func main() {
 		Addr: ":8080", Handler: http.HandlerFunc(handle),
 		ReadTimeout: 10 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 60 * time.Second,
 	}
+	fmt.Fprintf(os.Stdout, "Server started on %s\n", srv.Addr)
 	log.Fatal(srv.ListenAndServe())
 }

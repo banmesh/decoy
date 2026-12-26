@@ -1,15 +1,29 @@
 # syntax=docker/dockerfile:1
 
-# Build: latest Go 1.x on Alpine, so standard library fixes arrive with each rebuild.
-FROM golang:1-alpine AS build
-RUN apk update && apk upgrade --no-cache
+# --- build stage ---
+FROM golang:1.27.5-alpine AS build
 WORKDIR /src
-COPY go.mod *.go ./
-RUN go vet ./... && CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /decoy .
+COPY go.mod go.sum* ./
+RUN --mount=type=cache,target=/go/pkg/mod go mod download
+COPY . .
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 GOOS=linux \
+    go build -trimpath -ldflags="-s -w" -o /out/decoy ./cmd/decoy
 
-# Runtime: patched Alpine with the binary only.
-FROM alpine:3.25
-RUN apk update && apk upgrade --no-cache && apk add --no-cache ca-certificates
-COPY --from=build /decoy /decoy
-USER 65534:65534
+# --- runtime stage ---
+FROM alpine:3.25.1 AS decoy
+
+RUN apk upgrade --no-cache \
+    && apk add --no-cache ca-certificates \
+    && adduser -D -u 65532 -g 65532 nonroot \
+    && mkdir -p /var/log/decoy \
+    && chown 65532:65532 /var/log/decoy \
+    && chmod 750 /var/log/decoy
+
+COPY --from=build /out/decoy /decoy
+
+WORKDIR /
+USER nonroot:nonroot
+EXPOSE 8080
 ENTRYPOINT ["/decoy"]

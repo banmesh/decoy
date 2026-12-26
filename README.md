@@ -154,7 +154,7 @@ Typical folders for `-certs` (check your own volume mounts):
 
 Sync runs as root with all capabilities dropped, so it cannot read files that are closed to other users and owned by someone else (a native Caddy install, for example). Run `decoy-sync` as that user instead.
 
-`compose.snippet.yml` has all three variants. Set the `acme.json` path, or switch to option B and check the service and network names.
+`docker-compose.yml` has all three variants. Set the `acme.json` path, or switch to option B and check the service and network names.
 
 Settings on `decoy`:
 
@@ -187,6 +187,14 @@ volumes:
   - ./decoy/skins:/skins:ro
   - ./decoy/names:/names:ro    # folder containing names.json
 ```
+
+# if using bind mount for decoy-logs - to read logs on the host
+
+```bash
+mkdir -p decoy-logs
+sudo chown 65532:65532 decoy-logs
+```
+
 Unmatched hosts go to skins/_common, the fallback. What they see depends on the path:
 
 | Request |	Response |
@@ -219,13 +227,15 @@ docker compose logs decoy | grep -E 'reload'
 
 At startup an invalid config stops the container, so check the log after editing while it is down.
 
-Changes to `main.go` need `docker compose up -d --build decoy`.
+Changes to `cmd/decoy/main.go` need `docker compose up -d --build decoy`.
 
 ## Logs
 
 nginx keeps writing `/var/log/honeypot/access.log` in the same format, so the existing CrowdSec parser still applies.
 
-`decoy` also writes one JSON line per request to stdout:
+`decoy` writes one JSON line per request. With the Compose settings (`DECOY_LOG_ENABLED=true`), records go to `/var/log/decoy/decoy.log` in the `decoy-logs` named volume; with file logging disabled, records go to stdout. The Compose file sets a 10 MiB limit and keeps five rotated files.
+
+The app runs as UID/GID `65532`. The one-shot `decoy-log-init` service assigns the log volume to that user before `decoy` starts, allowing it to create and rotate the log file. Keep this service and `decoy`'s `depends_on` entry when adapting the Compose configuration; if you change the log volume or runtime user, update the initializer's ownership command accordingly.
 
 ```json
 {"time":"2026-12-26T15:00:00Z","ip":"203.0.113.7","skin":"grafana","host":"grafana.example.com","method":"POST","uri":"/login","status":401,"ua":"curl/8.5.0","form":{"user":"admin","password":"test"}}

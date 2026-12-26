@@ -2,16 +2,24 @@
 # in addition to the networks it already has.
 services:
   decoy:
-    build: ./decoy
+    build: .
     image: local/decoy
     restart: unless-stopped
     environment:
       SKINS_DIR: /skins
       NAMES_FILE: /names/names.json.example   # remove to turn the name list off
       UNMATCHED: ""                   # "", "rotate" or a skin name
+      DECOY_LOG_ENABLED: "true"
+      DECOY_LOG: /var/log/decoy/decoy.log
+      DECOY_LOG_MAX_BYTES: "10485760"
+      DECOY_LOG_MAX_FILES: "5"
+      DECOY_LOG_BODY_BYTES: "2048"
+      DECOY_LOG_HEADERS: "false"
+      DECOY_PATH_FALLBACK: "true"   # optional
     volumes:
-      - ./decoy/skins:/skins:ro
+      - ./skins:/skins:ro
       - decoy-names:/names:ro
+      - decoy-logs:/var/log/decoy
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
@@ -21,6 +29,7 @@ services:
 
   # Option A: read acme.json. No network at all.
   decoy-sync:
+    #profiles: ["decoy-sync"]
     image: local/decoy
     restart: unless-stopped
     command: ["sync", "-acme", "/acme.json", "-every", "5m"]
@@ -49,6 +58,7 @@ services:
 
 volumes:
   decoy-names:
+  decoy-logs:
 
 networks:
   decoy:

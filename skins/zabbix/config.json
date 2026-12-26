@@ -1,0 +1,66 @@
+{
+  "hosts": ["^(zabbix|monitor|monitoring|nms)\\."],
+  "routes": [
+    {
+      "method": "POST",
+      "path": "/zabbix/index\\.php|/zabbix/|/zabbix",
+      "status": 200,
+      "headers": {
+        "Content-Type": "text/html; charset=utf-8",
+        "Server": "nginx",
+        "X-Powered-By": "PHP/8.1.27"
+      },
+      "file": "login.html",
+      "vars": {
+        "title": "Zabbix",
+        "heading": "Zabbix",
+        "error": "Incorrect user name or password or account is temporarily blocked.",
+        "action": "/zabbix/index.php",
+        "button": "Sign in",
+        "fields": [
+          { "type": "text", "name": "name", "placeholder": "Username", "autofocus": true },
+          { "type": "password", "name": "password", "placeholder": "Password" },
+          { "type": "hidden", "name": "enter", "value": "Sign in" }
+        ]
+      }
+    },
+    {
+      "path": "/zabbix/index\\.php|/zabbix/|/zabbix",
+      "status": 200,
+      "headers": {
+        "Content-Type": "text/html; charset=utf-8",
+        "Server": "nginx",
+        "X-Powered-By": "PHP/8.1.27"
+      },
+      "file": "login.html",
+      "vars": {
+        "title": "Zabbix",
+        "heading": "Zabbix",
+        "action": "/zabbix/index.php",
+        "button": "Sign in",
+        "fields": [
+          { "type": "text", "name": "name", "placeholder": "Username", "autofocus": true },
+          { "type": "password", "name": "password", "placeholder": "Password" },
+          { "type": "hidden", "name": "enter", "value": "Sign in" }
+        ]
+      }
+    },
+    {
+      "path": "/zabbix/api_jsonrpc\\.php",
+      "status": 200,
+      "headers": { "Content-Type": "application/json", "Server": "nginx" },
+      "body": "{\"jsonrpc\":\"2.0\",\"error\":{\"code\":-32602,\"message\":\"Invalid params.\",\"data\":\"Session terminated, re-login, please.\"},\"id\":1}"
+    },
+    {
+      "path": "/zabbix/chart2\\.php|/zabbix/charts\\.php",
+      "status": 401,
+      "headers": { "Content-Type": "text/html", "Server": "nginx" },
+      "body": "<html><head><title>401 Unauthorized</title></head><body>Authentication required</body></html>"
+    }
+  ],
+  "default": {
+    "status": 404,
+    "headers": { "Content-Type": "text/html", "Server": "nginx" },
+    "body": "<html><head><title>404 Not Found</title></head><body><center><h1>404 Not Found</h1></center><hr><center>nginx</center></body></html>"
+  }
+}

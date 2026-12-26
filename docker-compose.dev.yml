@@ -1,0 +1,69 @@
+# Merge into honeypot-stack. The nginx service must join the "decoy" network too,
+# in addition to the networks it already has.
+services:
+  decoy:
+    build:
+      context: .
+      dockerfile: Dockerfile.dev
+    image: local/decoy
+    restart: unless-stopped
+    environment:
+      SKINS_DIR: /skins
+      #NAMES_FILE: /names/names.json.example   # remove to turn the name list off
+      UNMATCHED: ""                   # "", "rotate" or a skin name
+      DECOY_LOG_ENABLED: "true"
+      DECOY_LOG: /var/log/decoy/decoy.log
+      DECOY_LOG_MAX_BYTES: "10485760"
+      DECOY_LOG_MAX_FILES: "5"
+      DECOY_LOG_BODY_BYTES: "2048"
+      DECOY_LOG_HEADERS: "false"
+      DECOY_PATH_FALLBACK: "true"   # optional
+    volumes:
+      - ./skins:/skins:ro
+      - decoy-names:/names:ro
+      - ./decoy-logs:/var/log/decoy # mkdir -p decoy-logs && sudo chown 65532:65532 decoy-logs && sudo chmod 750 decoy-logs
+    ports:
+      - 8080:8080
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 128m
+    pids_limit: 100
+    #networks: [decoy]
+
+  # Option A: read acme.json. No network at all.
+  decoy-sync:
+    #profiles: ["decoy-sync"]
+    image: local/decoy
+    restart: unless-stopped
+    command: ["sync", "-acme", "/acme.json", "-every", "5m"]
+    user: "0"   # acme.json is root-owned, mode 600
+    network_mode: none
+    volumes:
+      - /path/to/acme.json:/acme.json:ro   # adjust
+      - decoy-names:/names
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+
+  # Option B: ask the Traefik API instead. Replace command, network_mode and the
+  # acme.json volume above with:
+  #   command: ["sync", "-traefik", "http://traefik:8080", "-service", "honeypot", "-every", "5m"]
+  #   networks: [proxy]
+
+  # Option C: PEM certificate folders (Caddy, Nginx Proxy Manager, certbot).
+  # Keep network_mode: none, mount the folders read-only and use for example:
+  #   command: ["sync", "-certs", "/certs/caddy", "-certs", "/certs/le", "-every", "5m"]
+  #   volumes:
+  #     - /path/to/caddy/data/caddy/certificates:/certs/caddy:ro
+  #     - /path/to/npm/letsencrypt:/certs/le:ro   # whole folder, live/ links into archive/
+  #     - decoy-names:/names
+  # Options can be combined: add -acme to the same command.
+
+volumes:
+  decoy-names:
+  decoy-logs:
+
+#networks:
+#  decoy:
+#    internal: true

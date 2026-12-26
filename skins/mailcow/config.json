@@ -1,0 +1,97 @@
+{
+  "hosts": ["^(mail|mailcow|webmail|sogo|mx|smtp|imap)\\."],
+  "routes": [
+    {
+      "method": "POST",
+      "path": "/|/admin|/domainadmin",
+      "status": 200,
+      "headers": {
+        "Content-Type": "text/html; charset=utf-8",
+        "Server": "nginx",
+        "X-Powered-By": "PHP/8.2.15"
+      },
+      "file": "login.html",
+      "vars": {
+        "title": "mailcow UI",
+        "heading": "mailcow",
+        "error": "Invalid username or password.",
+        "action": "/",
+        "button": "Login",
+        "fields": [
+          { "type": "text", "name": "login_user", "placeholder": "Username", "autofocus": true },
+          { "type": "password", "name": "login_pass", "placeholder": "Password" }
+        ]
+      }
+    },
+    {
+      "path": "/|/admin|/domainadmin",
+      "status": 200,
+      "headers": {
+        "Content-Type": "text/html; charset=utf-8",
+        "Server": "nginx",
+        "X-Powered-By": "PHP/8.2.15"
+      },
+      "file": "login.html",
+      "vars": {
+        "title": "mailcow UI",
+        "heading": "mailcow",
+        "action": "/",
+        "button": "Login",
+        "fields": [
+          { "type": "text", "name": "login_user", "placeholder": "Username", "autofocus": true },
+          { "type": "password", "name": "login_pass", "placeholder": "Password" }
+        ]
+      }
+    },
+    {
+      "path": "/SOGo(/.*)?",
+      "status": 302,
+      "headers": {
+        "Location": "/SOGo/",
+        "Server": "nginx"
+      }
+    },
+    {
+      "path": "/SOGo/",
+      "status": 200,
+      "headers": {
+        "Content-Type": "text/html; charset=utf-8",
+        "Server": "nginx"
+      },
+      "file": "login.html",
+      "vars": {
+        "title": "SOGo",
+        "heading": "SOGo",
+        "action": "/SOGo/connect",
+        "button": "Login",
+        "fields": [
+          { "type": "text", "name": "userName", "placeholder": "Username", "autofocus": true },
+          { "type": "password", "name": "password", "placeholder": "Password" }
+        ]
+      }
+    },
+    {
+      "path": "/api(/.*)?",
+      "status": 401,
+      "headers": {
+        "Content-Type": "application/json",
+        "Server": "nginx"
+      },
+      "body": "{\"error\":\"unauthorized\",\"message\":\"Authentication required\"}"
+    },
+    {
+      "path": "/(\\.env|\\.git|wp-config|backup|dump|database|config)(/.*)?",
+      "status": 404,
+      "headers": {
+        "Content-Type": "text/html",
+        "Server": "nginx"
+      },
+      "body": "<html><head><title>404 Not Found</title></head><body><center><h1>404 Not Found</h1></center><hr><center>nginx</center></body></html>"
+    }
+  ],
+  "default": {
+    "status": 404,
+    "headers": { "Content-Type": "text/html", "Server": "nginx" },
+    "body": "<html><head><title>404 Not Found</title></head><body><center><h1>404 Not Found</h1></center><hr><center>nginx</center></body></html>"
+  }
+}

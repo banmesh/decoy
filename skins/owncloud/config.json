@@ -1,0 +1,72 @@
+{
+  "hosts": ["^(cloud|owncloud|files|storage)\\."],
+  "routes": [
+    {
+      "method": "POST",
+      "path": "/index\\.php/login|/login",
+      "status": 200,
+      "headers": {
+        "Content-Type": "text/html; charset=utf-8",
+        "Server": "nginx",
+        "X-Powered-By": "PHP/8.2.15"
+      },
+      "file": "login.html",
+      "vars": {
+        "title": "ownCloud",
+        "heading": "ownCloud",
+        "error": "Wrong username or password.",
+        "action": "/index.php/login",
+        "button": "Log in",
+        "fields": [
+          { "type": "text", "name": "user", "placeholder": "Username or email", "autofocus": true },
+          { "type": "password", "name": "password", "placeholder": "Password" },
+          { "type": "hidden", "name": "timezone", "value": "UTC" },
+          { "type": "hidden", "name": "timezone_offset", "value": "0" }
+        ]
+      }
+    },
+    {
+      "path": "/index\\.php/login|/login",
+      "status": 200,
+      "headers": {
+        "Content-Type": "text/html; charset=utf-8",
+        "Server": "nginx",
+        "X-Powered-By": "PHP/8.2.15"
+      },
+      "file": "login.html",
+      "vars": {
+        "title": "ownCloud",
+        "heading": "ownCloud",
+        "action": "/index.php/login",
+        "button": "Log in",
+        "fields": [
+          { "type": "text", "name": "user", "placeholder": "Username or email", "autofocus": true },
+          { "type": "password", "name": "password", "placeholder": "Password" },
+          { "type": "hidden", "name": "timezone", "value": "UTC" },
+          { "type": "hidden", "name": "timezone_offset", "value": "0" }
+        ]
+      }
+    },
+    {
+      "path": "/status\\.php",
+      "status": 200,
+      "headers": { "Content-Type": "application/json", "Server": "nginx" },
+      "body": "{\"installed\":true,\"maintenance\":false,\"needsDbUpgrade\":false,\"version\":\"10.13.3.1\",\"versionstring\":\"10.13.3\",\"edition\":\"Community\",\"productname\":\"ownCloud\"}"
+    },
+    {
+      "path": "/(remote\\.php|public\\.php|ocs)(/.*)?",
+      "status": 401,
+      "headers": {
+        "Content-Type": "application/xml",
+        "Server": "nginx",
+        "WWW-Authenticate": "Basic realm=\"ownCloud\", charset=\"UTF-8\""
+      },
+      "body": "<?xml version=\"1.0\" encoding=\"utf-8\"?><d:error xmlns:d=\"DAV:\" xmlns:s=\"http://sabredav.org/ns\"><s:exception>Sabre\\DAV\\Exception\\NotAuthenticated</s:exception><s:message>No public access to this resource., Username or password was incorrect</s:message></d:error>"
+    }
+  ],
+  "default": {
+    "status": 404,
+    "headers": { "Content-Type": "text/html", "Server": "nginx" },
+    "body": "<html><head><title>404 Not Found</title></head><body><center><h1>404 Not Found</h1></center><hr><center>nginx</center></body></html>"
+  }
+}

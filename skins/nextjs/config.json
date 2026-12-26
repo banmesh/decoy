@@ -1,0 +1,44 @@
+{
+  "hosts": ["^(app|next|nextjs|www|web)\\."],
+  "routes": [
+    {
+      "path": "/_next/static/(.*)?",
+      "status": 200,
+      "headers": {
+        "Content-Type": "application/javascript",
+        "Server": "nginx",
+        "Cache-Control": "public, max-age=31536000, immutable"
+      },
+      "body": "/* next.js static chunk */"
+    },
+    {
+      "path": "/_next/image",
+      "status": 400,
+      "headers": { "Content-Type": "text/plain", "Server": "nginx" },
+      "body": "\"url\" parameter is required"
+    },
+    {
+      "path": "/__nextjs_original-stack-frame",
+      "status": 500,
+      "headers": { "Content-Type": "application/json", "Server": "nginx" },
+      "body": "{\"message\":\"Internal Server Error\"}"
+    },
+    {
+      "path": "/api(/.*)?",
+      "status": 401,
+      "headers": { "Content-Type": "application/json", "Server": "nginx" },
+      "body": "{\"error\":\"Unauthorized\"}"
+    },
+    {
+      "path": "/",
+      "status": 200,
+      "headers": { "Content-Type": "text/html; charset=utf-8", "Server": "nginx" },
+      "body": "<!DOCTYPE html><html><head><title>App</title><meta name=\"next-head-count\" content=\"3\"></head><body><div id=\"__next\"></div><script src=\"/_next/static/chunks/main.js\" defer></script></body></html>"
+    }
+  ],
+  "default": {
+    "status": 404,
+    "headers": { "Content-Type": "text/html", "Server": "nginx" },
+    "body": "<html><head><title>404 Not Found</title></head><body><center><h1>404 Not Found</h1></center><hr><center>nginx</center></body></html>"
+  }
+}

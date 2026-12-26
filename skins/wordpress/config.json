@@ -1,0 +1,61 @@
+{
+  "hosts": ["^(blog|wordpress|wp)\\."],
+  "routes": [
+    {
+      "method": "POST",
+      "path": "/wp-login(\\.php)?",
+      "status": 200,
+      "headers": { "Content-Type": "text/html", "X-Powered-By": "PHP/7.4.33" },
+      "file": "login.html",
+      "vars": {
+        "title": "Log In \u2039 Portal \u2014 WordPress",
+        "heading": "WordPress",
+        "error_prefix": "Error:",
+        "error": "The username or password you entered is incorrect.",
+        "action": "/wp-login.php",
+        "button": "Log In",
+        "fields": [
+          { "type": "text", "name": "log", "placeholder": "Username or Email Address", "autofocus": true },
+          { "type": "password", "name": "pwd", "placeholder": "Password" },
+          { "type": "hidden", "name": "redirect_to", "value": "/wp-admin/" }
+        ]
+      }
+    },
+    {
+      "path": "/wp-login(\\.php)?",
+      "status": 200,
+      "headers": { "Content-Type": "text/html", "X-Powered-By": "PHP/7.4.33" },
+      "file": "login.html",
+      "vars": {
+        "title": "Log In \u2039 Portal \u2014 WordPress",
+        "generator": "WordPress 6.2.2",
+        "heading": "WordPress",
+        "action": "/wp-login.php",
+        "button": "Log In",
+        "fields": [
+          { "type": "text", "name": "log", "placeholder": "Username or Email Address", "autofocus": true },
+          { "type": "password", "name": "pwd", "placeholder": "Password" },
+          { "type": "hidden", "name": "redirect_to", "value": "/wp-admin/" }
+        ]
+      }
+    },
+    {
+      "method": "POST",
+      "path": "/xmlrpc(\\.php)?",
+      "status": 200,
+      "headers": { "Content-Type": "text/xml", "X-Powered-By": "PHP/7.4.33" },
+      "body": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><methodResponse><fault><value><struct><member><name>faultCode</name><value><int>403</int></value></member><member><name>faultString</name><value><string>Incorrect username or password.</string></value></member></struct></value></fault></methodResponse>"
+    },
+    {
+      "path": "/xmlrpc(\\.php)?",
+      "status": 405,
+      "headers": { "Content-Type": "text/xml", "X-Powered-By": "PHP/7.4.33" },
+      "body": "XML-RPC server accepts POST requests only."
+    }
+  ],
+  "default": {
+    "status": 200,
+    "headers": { "Content-Type": "text/html" },
+    "body": "<html><head><title>WordPress</title></head><body>Not found</body></html>"
+  }
+}

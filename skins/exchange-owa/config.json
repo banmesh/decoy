@@ -1,0 +1,152 @@
+{
+  "hosts": ["^(mail|exchange|owa|webmail|outlook|autodiscover|smtp)\\."],
+  "routes": [
+    {
+      "method": "POST",
+      "path": "/owa/auth/logon\\.aspx|/owa/auth\\.owa|/owa/",
+      "status": 200,
+      "headers": {
+        "Content-Type": "text/html; charset=utf-8",
+        "Server": "Microsoft-IIS/10.0",
+        "X-OWA-Version": "15.2.1258.12",
+        "X-FEServer": "EXCH01",
+        "X-AspNet-Version": "4.0.30319",
+        "X-Powered-By": "ASP.NET"
+      },
+      "file": "login.html",
+      "vars": {
+        "title": "Outlook Web App",
+        "heading": "Outlook",
+        "error": "The user name or password you entered isn't correct. Try entering it again.",
+        "action": "/owa/auth.owa",
+        "button": "Sign in",
+        "fields": [
+          { "type": "text", "name": "username", "placeholder": "someone@example.com", "autofocus": true },
+          { "type": "password", "name": "password", "placeholder": "Password" },
+          { "type": "hidden", "name": "destination", "value": "https://mail.example.com/owa/" },
+          { "type": "hidden", "name": "flags", "value": "4" }
+        ]
+      }
+    },
+    {
+      "path": "/owa/auth/logon\\.aspx|/owa/auth\\.owa|/owa/",
+      "status": 200,
+      "headers": {
+        "Content-Type": "text/html; charset=utf-8",
+        "Server": "Microsoft-IIS/10.0",
+        "X-OWA-Version": "15.2.1258.12",
+        "X-FEServer": "EXCH01",
+        "X-AspNet-Version": "4.0.30319",
+        "X-Powered-By": "ASP.NET"
+      },
+      "file": "login.html",
+      "vars": {
+        "title": "Outlook Web App",
+        "heading": "Outlook",
+        "action": "/owa/auth.owa",
+        "button": "Sign in",
+        "fields": [
+          { "type": "text", "name": "username", "placeholder": "someone@example.com", "autofocus": true },
+          { "type": "password", "name": "password", "placeholder": "Password" },
+          { "type": "hidden", "name": "destination", "value": "https://mail.example.com/owa/" },
+          { "type": "hidden", "name": "flags", "value": "4" }
+        ]
+      }
+    },
+    {
+      "path": "/owa/auth\\.owa",
+      "method": "POST",
+      "status": 302,
+      "headers": {
+        "Location": "/owa/auth/logon.aspx?url=https%3a%2f%2fmail.example.com%2fowa%2f&reason=2",
+        "Server": "Microsoft-IIS/10.0",
+        "X-OWA-Version": "15.2.1258.12"
+      }
+    },
+    {
+      "path": "/ecp(/.*)?",
+      "status": 401,
+      "headers": {
+        "Content-Type": "text/html; charset=utf-8",
+        "Server": "Microsoft-IIS/10.0",
+        "X-FEServer": "EXCH01",
+        "WWW-Authenticate": "Negotiate",
+        "WWW-Authenticate": "NTLM"
+      },
+      "body": "<html><head><title>401 - Unauthorized: Access is denied due to invalid credentials.</title></head><body><h1>401 - Unauthorized: Access is denied due to invalid credentials.</h1></body></html>"
+    },
+    {
+      "path": "/autodiscover(/.*)?",
+      "status": 401,
+      "headers": {
+        "Content-Type": "text/html; charset=utf-8",
+        "Server": "Microsoft-IIS/10.0",
+        "WWW-Authenticate": "Basic realm=\"autodiscover\"",
+        "WWW-Authenticate": "Negotiate",
+        "WWW-Authenticate": "NTLM"
+      },
+      "body": "<html><head><title>401 - Unauthorized</title></head><body><h1>401 - Unauthorized</h1></body></html>"
+    },
+    {
+      "path": "/ews(/.*)?",
+      "status": 401,
+      "headers": {
+        "Content-Type": "text/html; charset=utf-8",
+        "Server": "Microsoft-IIS/10.0",
+        "WWW-Authenticate": "Basic realm=\"Exchange\"",
+        "WWW-Authenticate": "Negotiate",
+        "WWW-Authenticate": "NTLM"
+      },
+      "body": "<html><head><title>401 - Unauthorized</title></head><body><h1>401 - Unauthorized</h1></body></html>"
+    },
+    {
+      "path": "/Microsoft-Server-ActiveSync(/.*)?",
+      "status": 401,
+      "headers": {
+        "Content-Type": "text/html; charset=utf-8",
+        "Server": "Microsoft-IIS/10.0",
+        "WWW-Authenticate": "Basic realm=\"Exchange\"",
+        "MS-Server-ActiveSync": "15.2.1258.12"
+      },
+      "body": "<html><head><title>401 - Unauthorized</title></head><body><h1>401 - Unauthorized</h1></body></html>"
+    },
+    {
+      "path": "/mapi(/.*)?",
+      "status": 401,
+      "headers": {
+        "Content-Type": "text/html; charset=utf-8",
+        "Server": "Microsoft-IIS/10.0",
+        "WWW-Authenticate": "Negotiate",
+        "WWW-Authenticate": "NTLM"
+      },
+      "body": "<html><head><title>401 - Unauthorized</title></head><body><h1>401 - Unauthorized</h1></body></html>"
+    },
+    {
+      "path": "/powershell(/.*)?",
+      "status": 401,
+      "headers": {
+        "Content-Type": "text/html; charset=utf-8",
+        "Server": "Microsoft-IIS/10.0",
+        "WWW-Authenticate": "Negotiate",
+        "WWW-Authenticate": "NTLM"
+      },
+      "body": "<html><head><title>401 - Unauthorized</title></head><body><h1>401 - Unauthorized</h1></body></html>"
+    },
+    {
+      "path": "/rpc(/.*)?",
+      "status": 401,
+      "headers": {
+        "Content-Type": "text/html; charset=utf-8",
+        "Server": "Microsoft-IIS/10.0",
+        "WWW-Authenticate": "Negotiate",
+        "WWW-Authenticate": "NTLM"
+      },
+      "body": "<html><head><title>401 - Unauthorized</title></head><body><h1>401 - Unauthorized</h1></body></html>"
+    }
+  ],
+  "default": {
+    "status": 404,
+    "headers": { "Content-Type": "text/html", "Server": "Microsoft-IIS/10.0" },
+    "body": "<html><head><title>404 - File or directory not found.</title></head><body><h1>404 - File or directory not found.</h1></body></html>"
+  }
+}

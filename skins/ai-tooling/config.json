@@ -1,0 +1,46 @@
+{
+  "hosts": ["^(ai|llm|ml|mlflow|ray|langflow|litellm|kestra|api)\\."],
+  "routes": [
+    {
+      "path": "/health(/.*)?|/healthz|/ready|/live",
+      "status": 200,
+      "headers": { "Content-Type": "application/json", "Server": "uvicorn" },
+      "body": "{\"status\":\"ok\"}"
+    },
+    {
+      "path": "/metrics",
+      "status": 200,
+      "headers": { "Content-Type": "text/plain; version=0.0.4", "Server": "uvicorn" },
+      "body": "# HELP process_start_time_seconds Start time of the process since unix epoch in seconds.\n# TYPE process_start_time_seconds gauge\nprocess_start_time_seconds 1700000000\n"
+    },
+    {
+      "path": "/docs",
+      "status": 200,
+      "headers": { "Content-Type": "text/html; charset=utf-8", "Server": "uvicorn" },
+      "body": "<!DOCTYPE html><html><head><title>Swagger UI</title></head><body><div id=\"swagger-ui\"></div><script src=\"https://cdn.jsdelivr.net/npm/swagger-ui-dist@5/swagger-ui-bundle.js\"></script></body></html>"
+    },
+    {
+      "path": "/openapi\\.json",
+      "status": 200,
+      "headers": { "Content-Type": "application/json", "Server": "uvicorn" },
+      "body": "{\"openapi\":\"3.1.0\",\"info\":{\"title\":\"API\",\"version\":\"1.0.0\"},\"paths\":{}}"
+    },
+    {
+      "path": "/redoc",
+      "status": 200,
+      "headers": { "Content-Type": "text/html; charset=utf-8", "Server": "uvicorn" },
+      "body": "<!DOCTYPE html><html><head><title>ReDoc</title></head><body><redoc spec-url=\"/openapi.json\"></redoc></body></html>"
+    },
+    {
+      "path": "/api/v1(/.*)?|/v1(/.*)?",
+      "status": 401,
+      "headers": { "Content-Type": "application/json", "Server": "uvicorn" },
+      "body": "{\"detail\":\"Not authenticated\"}"
+    }
+  ],
+  "default": {
+    "status": 404,
+    "headers": { "Content-Type": "application/json", "Server": "uvicorn" },
+    "body": "{\"detail\":\"Not Found\"}"
+  }
+}

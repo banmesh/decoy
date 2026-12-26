@@ -1,0 +1,101 @@
+{
+  "hosts": ["^(citrix|netscaler|vpn|remote|gateway)\\."],
+  "routes": [
+    {
+      "method": "POST",
+      "path": "/vpn/index\\.html|/vpn/login|/cgi/login|/oauth/idp/login",
+      "status": 200,
+      "headers": {
+        "Content-Type": "text/html; charset=utf-8",
+        "Server": "NetScaler",
+        "X-NITRO-version": "13.1",
+        "Set-Cookie": "NSC_AAAC=; path=/; HttpOnly"
+      },
+      "file": "login.html",
+      "vars": {
+        "title": "Citrix Gateway",
+        "heading": "Citrix Gateway",
+        "error": "Invalid username or password.",
+        "action": "/vpn/index.html",
+        "button": "Log On",
+        "fields": [
+          { "type": "text", "name": "login", "placeholder": "Username", "autofocus": true },
+          { "type": "password", "name": "passwd", "placeholder": "Password" },
+          { "type": "hidden", "name": "login", "value": "Log_On" }
+        ]
+      }
+    },
+    {
+      "path": "/vpn/index\\.html|/vpn/login|/cgi/login",
+      "status": 200,
+      "headers": {
+        "Content-Type": "text/html; charset=utf-8",
+        "Server": "NetScaler",
+        "X-NITRO-version": "13.1",
+        "Set-Cookie": "NSC_AAAC=; path=/; HttpOnly"
+      },
+      "file": "login.html",
+      "vars": {
+        "title": "Citrix Gateway",
+        "heading": "Citrix Gateway",
+        "action": "/vpn/index.html",
+        "button": "Log On",
+        "fields": [
+          { "type": "text", "name": "login", "placeholder": "Username", "autofocus": true },
+          { "type": "password", "name": "passwd", "placeholder": "Password" },
+          { "type": "hidden", "name": "login", "value": "Log_On" }
+        ]
+      }
+    },
+    {
+      "path": "/vpn/",
+      "status": 302,
+      "headers": { "Location": "/vpn/index.html", "Server": "NetScaler" }
+    },
+    {
+      "path": "/vpn/login\\.js",
+      "status": 200,
+      "headers": { "Content-Type": "application/javascript", "Server": "NetScaler" },
+      "body": "function ns_doLogin(){document.forms[0].submit();}"
+    },
+    {
+      "path": "/oauth/idp(/.*)?",
+      "status": 404,
+      "headers": { "Content-Type": "text/html", "Server": "NetScaler" },
+      "body": "<html><head><title>404 Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+    },
+    {
+      "path": "/nitro/v2/config(/.*)?",
+      "status": 401,
+      "headers": { "Content-Type": "application/json", "Server": "NetScaler" },
+      "body": "{\"errorcode\":354,\"message\":\"Not authorized for command\",\"severity\":\"ERROR\"}"
+    },
+    {
+      "path": "/nitro/v1/config(/.*)?",
+      "status": 401,
+      "headers": { "Content-Type": "application/json", "Server": "NetScaler" },
+      "body": "{\"errorcode\":354,\"message\":\"Not authorized for command\",\"severity\":\"ERROR\"}"
+    },
+    {
+      "path": "/Citrix/(StoreWeb|AuthManager|ReceiverForWeb)(/.*)?",
+      "status": 200,
+      "headers": { "Content-Type": "text/html; charset=utf-8", "Server": "NetScaler" },
+      "file": "login.html",
+      "vars": {
+        "title": "Citrix Receiver",
+        "heading": "Citrix Receiver",
+        "action": "/Citrix/StoreWeb/",
+        "button": "Log On",
+        "fields": [
+          { "type": "text", "name": "username", "placeholder": "Username", "autofocus": true },
+          { "type": "password", "name": "password", "placeholder": "Password" }
+        ]
+      }
+    }
+  ],
+  "default": {
+    "status": 404,
+    "headers": { "Content-Type": "text/html", "Server": "NetScaler" },
+    "body": "<html><head><title>404 Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+  }
+}
