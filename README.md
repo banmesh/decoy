@@ -20,7 +20,7 @@ docker network inspect decoy proxy honeypot-int \
 | Network | Typical subnet | Containers |
 |---|---|---|
 | `decoy` | `172.22.0.0/16` | `decoy` (+ nginx, so nginx can reach `decoy:8080`) |
-| `honeypot-int` | `172.29.50.0/24` | nginx / ModSecurity WAF |
+| `honeypot-int` | `172.31.50.0/24` | nginx / ModSecurity WAF |
 | `proxy` | `172.30.0.0/24` | Traefik |
 
 The request path is:
@@ -87,7 +87,7 @@ Then confirm that the client IP in the nginx access log and in the `decoy` log i
 
 ## Client IP
 
-`decoy` logs `r.Header.Get("X-Real-IP")` as `ip`. If nginx (or the WAF) sets `X-Real-IP` to its own address instead of the real client, the log shows a private Docker IP such as `172.29.50.2` — and CrowdSec would then ban your own proxy. Confirm the field is the real client before relying on the bans:
+`decoy` logs `r.Header.Get("X-Real-IP")` as `ip`. If nginx (or the WAF) sets `X-Real-IP` to its own address instead of the real client, the log shows a private Docker IP such as `172.31.50.2` — and CrowdSec would then ban your own proxy. Confirm the field is the real client before relying on the bans:
 
 ```bash
 sudo tail -1 decoy-logs/decoy.log | jq '{ip, xff: .headers["X-Forwarded-For"]}'
@@ -103,7 +103,7 @@ Add before the `server` block (or in the `http` block):
 # Trust the hops in front of nginx. Use the subnets from `docker network inspect`
 # for your stack; the values below match the defaults in "Network layout".
 set_real_ip_from 172.30.0.0/24;    # proxy (Traefik)
-set_real_ip_from 172.29.50.0/24;   # honeypot-int (WAF/nginx peers)
+set_real_ip_from 172.31.50.0/24;   # honeypot-int (WAF/nginx peers)
 set_real_ip_from 172.22.0.0/16;    # decoy network
 real_ip_header X-Forwarded-For;
 real_ip_recursive on;
@@ -143,7 +143,7 @@ entryPoints:
   websecure:
     forwardedHeaders:
       trustedIPs:
-        - 172.29.50.0/24   # honeypot-int (WAF/nginx)
+        - 172.31.50.0/24   # honeypot-int (WAF/nginx)
         - 172.22.0.0/16    # decoy
 ```
 ### Verify
@@ -152,21 +152,21 @@ entryPoints:
 docker compose restart nginx
 # or: docker exec <nginx-container> nginx -s reload
 
-curl -s -H 'Host: gitea.example.com' http://localhost:8080/ > /dev/null
+curl -s https://honeypot.example.com/ > /dev/null
 sudo tail -1 decoy-logs/decoy.log | jq '{ip, host, uri, xff: .headers["X-Forwarded-For"]}'
 ```
 
-Expected: `ip` is the public client address, `xff` still shows the chain. If `ip` is still `172.29.50.2`, the `set_real_ip_from` list is missing the subnet the previous hop is on — re-run `docker network inspect` and add it.
+Expected: `ip` is the public client address, `xff` still shows the chain. If `ip` is still `172.31.50.2`, the `set_real_ip_from` list is missing the subnet the previous hop is on — re-run `docker network inspect` and add it. Use the public hostname routed through Traefik; `decoy` does not publish port 8080 to the host.
 
 
 ## Configuration
 
-All settings are environment variables. Defaults match docker-compose.yml.
+All settings are environment variables. The table shows application defaults; `docker-compose.yml` overrides several of them, including `SKINS_DIR`, `NAMES_FILE`, and `DECOY_LOG_HEADER_ALLOWLIST`.
 
 | Variable | 	Default	 | Meaning |
 |:---|:---:|:---|
-| SKINS_DIR  |	skins	| Skins directory |
- | NAMES_FILE|—| Path to names.json; unset turns the name list off |
+| SKINS_DIR  | `skins` | Skins directory |
+| NAMES_FILE | unset | Path to names.json; unset turns the name list off |
 | UNMATCHED	 | ""	| Skin for a listed name that matches no hosts regex: empty = fallback, rotate = a fixed pick per name (changes if skins are added or removed), or a skin name |
 | DECOY_LOG_ENABLED |	true | Write request logs to file; false = stdout |
 | DECOY_LOG	| /var/log/decoy/decoy.log | Log file path |
@@ -174,15 +174,16 @@ All settings are environment variables. Defaults match docker-compose.yml.
 | DECOY_LOG_MAX_FILES |5 |	Rotated backups to keep |
 | DECOY_LOG_BODY_BYTES |	2048 |	Max body bytes to log; 0 = don't log body |
 | DECOY_LOG_HEADERS	| false | Log request headers (`Authorization`, `Cookie`, `Proxy-Authorization` redacted) |
-| DECOY_LOG_HEADER_ALLOWLIST | — | Comma-separated header names to log instead of all; setting it implies headers are logged |
+| DECOY_LOG_HEADER_ALLOWLIST | unset | Comma-separated header names to log instead of all; setting it implies headers are logged |
 | DECOY_PATH_FALLBACK |	false |	Route unmatched hosts by path across skins |
 
 ### Note
-- `DECOY_LOG_HEADERS=true` logs every request header (with `Authorization`,
-- `Cookie`, and `Proxy-Authorization` redacted). To log only a few, set
-- `DECOY_LOG_HEADER_ALLOWLIST` to a comma-separated list, e.g.
-- `User-Agent,Referer,X-Forwarded-For,Content-Type`. A non-empty allowlist turns header logging on by itself; 
-- `DECOY_LOG_HEADERS=true` with no allowlist logs the full set. Header names are matched case-insensitively and written in canonical form in the log. (`Authorization`, `Cookie`, `Proxy-Authorization` allways redacted)
+`DECOY_LOG_HEADERS=true` logs every request header (with `Authorization`,
+`Cookie`, and `Proxy-Authorization` redacted).
+
+To log only a few headers, set `DECOY_LOG_HEADER_ALLOWLIST` to a comma-separated list, for example `User-Agent,Referer,X-Forwarded-For,Content-Type`. A non-empty allowlist enables header logging by itself.
+
+`DECOY_LOG_HEADERS=true` with no allowlist logs the full set. Header names are matched case-insensitively and written in canonical form in the log. But `Authorization`, `Cookie`, and `Proxy-Authorization` are always redacted.
 
 ## Skins
 
@@ -216,7 +217,7 @@ Request handling has two levels. First, a skin is selected:
 
 Then, for the selected skin s, a route is resolved:
 
-1. s 's routes
+1. `s`'s routes
 2. If DECOY_PATH_FALLBACK=true and no route matched: other skins' routes by path
 3. _common's routes
 4. Static files: s's files/, then _common/files/
@@ -370,7 +371,7 @@ UNMATCHED changes this only for names listed in names.json that match no skin:
 
 With DECOY_PATH_FALLBACK=true, an unlisted host whose path matches a skin's route goes to that skin instead of _common.
 
-A skin assigned via UNMATCHED is checked first for every request; paths it defines are served by that skin, and any path it does not define falls through to _common's routes. that sorts last, such as zz-default, or it will take over hosts meant for later skins.
+A skin assigned via `UNMATCHED` is checked first for every request. Its routes are tried first; if none match and `DECOY_PATH_FALLBACK=true`, matching routes in other skins are tried before `_common`'s routes. Otherwise the request falls through to `_common`'s routes, then static files and the `_common` default.
 
 ## Reload
 
@@ -449,9 +450,9 @@ docker compose up -d --build --force-recreate decoy
 docker compose logs decoy | grep -E "fatal|reload|error" | head
 
 # 4. Routing
-curl -s -H "Host: 192.168.1.50"     http://localhost:8080/         | head -1
-curl -s -H "Host: 192.168.1.50"     http://localhost:8080/.env     | head -1
-curl -s -H "Host: grafana.example.com" http://localhost:8080/login | head -1
+docker exec <nginx-container> wget -qO- --header='Host: 192.168.1.50' http://decoy:8080/ | head -1
+docker exec <nginx-container> wget -qO- --header='Host: 192.168.1.50' http://decoy:8080/.env | head -1
+docker exec <nginx-container> wget -qO- --header='Host: grafana.example.com' http://decoy:8080/login | head -1
 
 # 5. New log fields
 sudo tail -20 decoy-logs/decoy.log | jq -r 'select(.event=="request") | "\(.skin)\t\(.listed_host)\t\(.match)\t\(.host)\t\(.uri)\t\(.status)"'
