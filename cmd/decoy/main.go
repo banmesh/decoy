@@ -20,6 +20,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"time"
+	"unicode/utf8" // FIX: clip on rune boundary
 
 	"decoy/internal/config"
 	logger "decoy/internal/log"
@@ -248,10 +249,19 @@ func watch(dir string, last uint64) {
 }
 
 func clip(s string) string {
-	if len(s) > 512 {
-		return s[:512]
+	return clipN(s, 512)
+}
+
+// clipN truncates s to at most n bytes without splitting a UTF-8 rune.
+func clipN(s string, n int) string {
+	if n <= 0 || len(s) <= n {
+		return s
 	}
-	return s
+	// back up to a rune boundary
+	for n > 0 && !utf8.RuneStart(s[n]) {
+		n--
+	}
+	return s[:n]
 }
 
 func handle(w http.ResponseWriter, r *http.Request) {
@@ -261,7 +271,7 @@ func handle(w http.ResponseWriter, r *http.Request) {
 	}
 	host = strings.ToLower(host)
 	st := current.Load()
-	s, known := st.pickRequest(host, r)
+	s, listed, source := st.pickRequest(host, r)
 
 	r.Body = http.MaxBytesReader(w, r.Body, 64<<10)
 
@@ -296,7 +306,9 @@ func handle(w http.ResponseWriter, r *http.Request) {
 		ev := map[string]any{
 			"time": time.Now().UTC().Format(time.RFC3339), "ip": r.Header.Get("X-Real-IP"),
 			"skin": s.name, "host": clip(host), "method": r.Method, "uri": clip(r.RequestURI),
-			"status": status, "ua": clip(r.UserAgent()), "known_host": known,
+			"status": status, "ua": clip(r.UserAgent()),
+			"listed_host": listed, // FIX: was known_host
+			"match":       source, // FIX: names / hosts / path / fallback
 		}
 		if len(form) > 0 {
 			ev["form"] = form
@@ -366,6 +378,7 @@ func handle(w http.ResponseWriter, r *http.Request) {
 				if ext := path.Ext(name); ext == ".css" || ext == ".js" || ext == ".png" || ext == ".svg" || ext == ".ico" {
 					w.Header().Del("Content-Type")
 				}
+				skipLog = true // FIX: don't log static hits
 				http.ServeFileFS(w, r, fsys, name)
 				return
 			}
@@ -393,13 +406,6 @@ func handle(w http.ResponseWriter, r *http.Request) {
 	w.Write(body)
 }
 
-func clipN(s string, n int) string {
-	if n > 0 && len(s) > n {
-		return s[:n]
-	}
-	return s
-}
-
 // pickByPath returns the first skin whose route matches the request.
 func (st *State) pickByPath(r *http.Request) *Skin {
 	for _, s := range st.skins {
@@ -414,27 +420,28 @@ func (st *State) pickByPath(r *http.Request) *Skin {
 }
 
 // pickRequest selects a skin: known host, then hostRe, then path fallback.
-// Returns the skin and whether the host was explicitly listed in NAMES_FILE.
-func (st *State) pickRequest(host string, r *http.Request) (*Skin, bool) {
+// Returns the skin, whether the host was explicitly listed in NAMES_FILE, and
+// the source of the match ("names", "hosts", "path", "fallback").
+func (st *State) pickRequest(host string, r *http.Request) (*Skin, bool, string) {
 	if s, listed := st.known[host]; listed {
 		if s != nil {
-			return s, true
+			return s, true, "names"
 		}
-		return st.common, true // listed but explicitly fallback
+		return st.common, true, "fallback"
 	}
 	for _, s := range st.skins {
 		for _, re := range s.hostRe {
 			if re.MatchString(host) {
-				return s, false
+				return s, false, "hosts"
 			}
 		}
 	}
 	if cfg != nil && cfg.PathFallback {
 		if s := st.pickByPath(r); s != nil {
-			return s, false
+			return s, false, "path"
 		}
 	}
-	return st.common, false
+	return st.common, false, "fallback"
 }
 
 func main() {

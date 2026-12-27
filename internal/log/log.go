@@ -91,8 +91,6 @@ func (l *Logger) rotateLocked() error {
 	if err := os.Rename(l.path, l.path+".1"); err != nil {
 		return err
 	}
-	_ = os.Remove(fmt.Sprintf("%s.%d", l.path, l.maxFiles+1))
-
 	f, err := os.OpenFile(l.path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o640)
 	if err != nil {
 		return err

@@ -1,0 +1,61 @@
+{
+  "hosts": [".*"],
+  "routes": [
+    {
+      "method": "POST",
+      "path": "/|/login|/signin",
+      "status": 401,
+      "headers": { "Content-Type": "text/html; charset=utf-8", "Server": "nginx" },
+      "file": "login.html",
+      "vars": { ... }
+    },
+    {
+      "path": "/|/login|/signin",
+      "status": 200,
+      "headers": { "Content-Type": "text/html; charset=utf-8", "Server": "nginx" },
+      "file": "login.html",
+      "vars": { ... }
+    },
+    {
+      "path": "/\\.env(\\..*)?|/.*/\\.env(\\..*)?",
+      "status": 404,
+      "headers": { "Content-Type": "text/html", "Server": "nginx" },
+      "body": "<html><head><title>404 Not Found</title></head><body><center><h1>404 Not Found</h1></center><hr><center>nginx</center></body></html>"
+    },
+    {
+      "path": "/actuator(/.*)?",
+      "status": 404,
+      "headers": { "Content-Type": "application/json", "Server": "nginx" },
+      "body": "{\"timestamp\":\"2026-01-01T00:00:00.000+00:00\",\"status\":404,\"error\":\"Not Found\",\"path\":\"/actuator\"}"
+    },
+    {
+      "path": "/(backup|dump|database|db|site|www|html|mysql|sql)(\\.(sql|tar|tar\\.gz|tgz|zip|rar|7z|gz|bz2))?",
+      "status": 404,
+      "headers": { "Content-Type": "text/html", "Server": "nginx" },
+      "body": "<html><head><title>404 Not Found</title></head><body><center><h1>404 Not Found</h1></center><hr><center>nginx</center></body></html>"
+    },
+    {
+      "path": "/(\\.git|CVS|svn)(/.*)?",
+      "status": 404,
+      "headers": { "Content-Type": "text/html", "Server": "nginx" },
+      "body": "<html><head><title>404 Not Found</title></head><body><center><h1>404 Not Found</h1></center><hr><center>nginx</center></body></html>"
+    },
+    {
+      "path": "/phpinfo(\\.php)?",
+      "status": 404,
+      "headers": { "Content-Type": "text/html", "Server": "nginx" },
+      "body": "<html><head><title>404 Not Found</title></head><body><center><h1>404 Not Found</h1></center><hr><center>nginx</center></body></html>"
+    },
+    {
+      "path": "/(server-status|server-info|_profiler|_wdt|debug|trace)(/.*)?",
+      "status": 404,
+      "headers": { "Content-Type": "text/html", "Server": "nginx" },
+      "body": "<html><head><title>404 Not Found</title></head><body><center><h1>404 Not Found</h1></center><hr><center>nginx</center></body></html>"
+    }
+  ],
+  "default": {
+    "status": 200,
+    "headers": { "Content-Type": "text/html", "Server": "nginx" },
+    "body": "<html><head><title>Portal</title></head><body><h1>It works</h1></body></html>"
+  }
+}

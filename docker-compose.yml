@@ -15,7 +15,7 @@ services:
       DECOY_LOG_MAX_FILES: "5"
       DECOY_LOG_BODY_BYTES: "2048"
       DECOY_LOG_HEADERS: "false"
-      DECOY_PATH_FALLBACK: "true"   # optional
+      DECOY_PATH_FALLBACK: "false" # zz-default in skins
     volumes:
       - ./skins:/skins:ro
       - decoy-names:/names:ro

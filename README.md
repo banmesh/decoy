@@ -45,7 +45,7 @@ docker compose logs -f decoy
 
 Run from the host, with your honeypot's public name:
 
-**These requests get you banned.** `/.env` and the login POST match `local/honeypot-bait`, which bans for 72 hours. Test from an address you can afford to lose or that CrowdSec whitelists, and remove the ban afterwards:
+**These requests get you banned.** `/.env` and the login POST match `local/honeypot-bait`, which bans for 72 hours (default setting). Test from an address you can afford to lose or that CrowdSec whitelists, and remove the ban afterwards:
 
 ```bash
 docker exec <crowdsec-container> cscli decisions delete --ip <your-ip>
@@ -60,6 +60,23 @@ curl -i -d 'user=test&password=test' https://honeypot.example.com/login
 A `Host` header override only works if Traefik routes that name to the honeypot.
 
 Then confirm that the client IP in the nginx access log and in the `decoy` log is the real one, not a Traefik or WAF container. A wrong IP can make CrowdSec ban your own proxy.
+
+## Configuration
+
+All settings are environment variables. Defaults match docker-compose.yml.
+
+| Variable | 	Default	 | Meaning |
+|:---|:---:|:---|
+| SKINS_DIR  |	skins	| Skins directory |
+ | NAMES_FILE| —| Path to names.json; unset turns the name list off |
+| UNMATCHED	 | ""	| Skin for a listed name that matches no hosts regex: empty = fallback, rotate = a fixed pick per name (changes if skins are added or removed), or a skin name |
+| DECOY_LOG_ENABLED |	true | Write request logs to file; false = stdout |
+| DECOY_LOG	| /var/log/decoy/decoy.log | Log file path |
+| DECOY_LOG_MAX_BYTES |	10485760 | Rotate when the active file exceeds this; 0 = no rotation |
+| DECOY_LOG_MAX_FILES |	5 |	Rotated backups to keep |
+| DECOY_LOG_BODY_BYTES |	2048 |	Max body bytes to log; 0 = don't log body |
+| DECOY_LOG_HEADERS	false | Log request headers (Authorization, Cookie, Proxy-Authorization redacted) |
+| DECOY_PATH_FALLBACK |	false |	Route unmatched hosts by path across skins |
 
 ## Skins
 
@@ -84,15 +101,49 @@ Route fields:
 | `body` | Inline body, used when `file` is not set |
 | `vars` | Values passed to the template as `.Vars` |
 
-Request handling order:
+Request handling has two levels. First, a skin is selected:
 
-1. The first skin (alphabetical by folder) whose `hosts` matches
-2. That skin's routes
-3. `_common` routes
-4. Static files: the skin's `files/`, then `_common/files/`
-5. `_common`'s `default`
+1. Host listed in names.json → that skin (match: names), or _common if the name is listed but unassigned (match: fallback)
+2. First skin (alphabetical by folder) whose hosts regex matches (match: hosts)
+3. If DECOY_PATH_FALLBACK=true: first skin whose route matches the path (match: path)
+4. _common
+
+Then, for the selected skin s, a route is resolved:
+
+1. s 's routes
+2. If DECOY_PATH_FALLBACK=true and no route matched: other skins' routes by path
+3. _common's routes
+4. Static files: s's files/, then _common/files/
+5. _common's default
 
 A skin looks for a template in its own `templates/` first, then in `_common/templates/`.
+
+## zz-default in skins
+
+To send every unknown host, including raw IPs, to one product, add ".*" to the hosts of a skin. Skins are checked alphabetically, so put it in a folder that sorts last, such as zz-default, or it will take over hosts meant for later skins.
+
+```json
+{
+  "hosts": [".*"],
+  "routes": [ ... ]
+}
+```
+
+With zz-default present, leave DECOY_PATH_FALLBACK at its default (false). Then handle's route == nil falls straight to _common.Default — no directory-order surprises.
+
+```yaml
+    environment:
+      SKINS_DIR: /skins
+      NAMES_FILE: /names/names.json.example
+      UNMATCHED: ""
+      DECOY_LOG_ENABLED: "true"
+      DECOY_LOG: /var/log/decoy/decoy.log
+      DECOY_LOG_MAX_BYTES: "10485760"
+      DECOY_LOG_MAX_FILES: "5"
+      DECOY_LOG_BODY_BYTES: "2048"
+      DECOY_LOG_HEADERS: "false"
+      DECOY_PATH_FALLBACK: "false"
+```
 
 ## Add a skin
 
@@ -147,7 +198,7 @@ Other flags: `-out` (default `/names/names.json`) and `-every 5m` (without it, s
 Typical folders for `-certs` (check your own volume mounts):
 
 | Software | Folder |
-|---|---|
+|---|:---|
 | Caddy | `<data>/caddy/certificates` |
 | Nginx Proxy Manager | its `letsencrypt` folder, plus `data/custom_ssl` for uploaded certificates |
 | certbot / plain nginx | `/etc/letsencrypt` |
@@ -187,21 +238,19 @@ volumes:
   - ./decoy/skins:/skins:ro
   - ./decoy/names:/names:ro    # folder containing names.json
 ```
+## Routing for unknown hosts
 
-# if using bind mount for decoy-logs - to read logs on the host
+Without a catch-all skin, unmatched hosts go to skins/_common. With zz-default (hosts: [".*"]) present, they go to zz-default instead.
 
-```bash
-mkdir -p decoy-logs
-sudo chown 65532:65532 decoy-logs
-```
+What _common serves for a request that reaches it:
 
 Unmatched hosts go to skins/_common, the fallback. What they see depends on the path:
 
 | Request |	Response |
 |-- |--|
 | /	| Plain "It works" page |
-| /login |	Grafana login |
-| /index.php |	pfSense login |
+| /login | Grafana login |
+| /index.php | pfSense login |
 | /phpmyadmin, wp-login.php, /.env and other bait paths	| The matching fake page or file |
 | Anything else	 | "It works", status 200 |
 
@@ -213,9 +262,9 @@ UNMATCHED changes this only for names listed in names.json that match no skin:
 | rotate | One skin, picked by its name| _common |
 | proxmox (any skin name) | That skin	| _common |
 
-A skin assigned this way takes over /, /login and /index.php. All other paths still come from _common.
+With DECOY_PATH_FALLBACK=true, an unlisted host whose path matches a skin's route goes to that skin instead of _common.
 
-To send every unknown host, including raw IPs, to one product, add ".*" to the hosts of a skin. Skins are checked alphabetically, so put it in a folder that sorts last, such as zz-default, or it will take over hosts meant for later skins.
+A skin assigned via UNMATCHED is checked first for every request; paths it defines are served by that skin, and any path it does not define falls through to _common's routes. that sorts last, such as zz-default, or it will take over hosts meant for later skins.
 
 ## Reload
 
@@ -230,12 +279,45 @@ At startup an invalid config stops the container, so check the log after editing
 Changes to `cmd/decoy/main.go` need `docker compose up -d --build decoy`.
 
 ## Logs
+nginx keeps writing /var/log/honeypot/access.log in the same format, so the existing CrowdSec parser still applies.
 
-nginx keeps writing `/var/log/honeypot/access.log` in the same format, so the existing CrowdSec parser still applies.
+decoy writes one JSON line per request. With the Compose settings (DECOY_LOG_ENABLED=true), records go to /var/log/decoy/decoy.log in the decoy-logs volume; with file logging disabled, records go to stdout. The Compose file sets a 10 MiB limit and keeps five rotated files.
 
-`decoy` writes one JSON line per request. With the Compose settings (`DECOY_LOG_ENABLED=true`), records go to `/var/log/decoy/decoy.log` in the `decoy-logs` named volume; with file logging disabled, records go to stdout. The Compose file sets a 10 MiB limit and keeps five rotated files.
+The app runs as UID/GID 65532. Choose one of these volume strategies and keep docker-compose.yml in sync with it:
 
-The app runs as UID/GID `65532`. The one-shot `decoy-log-init` service assigns the log volume to that user before `decoy` starts, allowing it to create and rotate the log file. Keep this service and `decoy`'s `depends_on` entry when adapting the Compose configuration; if you change the log volume or runtime user, update the initializer's ownership command accordingly.
+Option A — bind mount (read logs on the host):
+```yaml
+volumes:
+  - ./decoy-logs:/var/log/decoy
+```
+
+```bash
+mkdir -p decoy-logs
+sudo chown 65532:65532 decoy-logs
+```
+Option B — named volume + one-shot initializer:
+
+```yaml
+volumes:
+  - decoy-logs:/var/log/decoy
+```
+
+```yaml
+  decoy-log-init:
+    image: busybox
+    user: "0"
+    command: ["sh", "-c", "mkdir -p /var/log/decoy && chown 65532:65532 /var/log/decoy"]
+    volumes:
+      - decoy-logs:/var/log/decoy
+    restart: "no"
+
+  decoy:
+    depends_on:
+      decoy-log-init:
+        condition: service_completed_successfully
+```
+
+Option A is simpler and lets you tail the log on the host. Option B keeps the log in a named volume managed by Docker. Don't describe both in the same deployment — pick one.
 
 ```json
 {"time":"2026-12-26T15:00:00Z","ip":"203.0.113.7","skin":"grafana","host":"grafana.example.com","method":"POST","uri":"/login","status":401,"ua":"curl/8.5.0","form":{"user":"admin","password":"test"}}
@@ -247,6 +329,36 @@ These logs contain submitted passwords. Real users who reach the honeypot by mis
 
 - Form bodies are read up to 64 KB and each logged value is cut at 512 bytes. nginx logs bodies up to 1 MB.
 - There is no database backend. Another tool can manage skins by writing the JSON files.
+
+## Verify
+```bash
+# 1. Parse all configs
+for f in skins/*/config.json; do
+  python3 -m json.tool "$f" > /dev/null && echo "OK  $f" || echo "BAD $f"
+done
+
+docker compose up -d --build --force-recreate decoy
+
+# 3. Check logs for load errors
+docker compose logs decoy | grep -E "fatal|reload|error" | head
+
+# 4. Routing
+curl -s -H "Host: 192.168.1.50"     http://localhost:8080/         | head -1
+curl -s -H "Host: 192.168.1.50"     http://localhost:8080/.env     | head -1
+curl -s -H "Host: grafana.example.com" http://localhost:8080/login | head -1
+
+# 5. New log fields
+sudo tail -20 decoy-logs/decoy.log | jq -r 'select(.event=="request") | "\(.skin)\t\(.listed_host)\t\(.match)\t\(.host)\t\(.uri)\t\(.status)"'
+```
+Expected:
+| Request	| skin	| listed_host	| match |
+|---|:---:|:---:|---|
+| 192.168.1.50 /	 | zz-default	| false | hosts |
+| 192.168.1.50 /.env | zz-default	| false	 | hosts |
+| grafana.example.com /login | grafana | false | hosts |
+| listed name → assigned skin	| that skin	 | true	 | names |
+| listed name → unassigned		 | _common | true | fallback |
+| no match (with PathFallback on) | path skin	| false	| path |
 
 
 ## License
