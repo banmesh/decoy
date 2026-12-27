@@ -12,19 +12,19 @@ name: local/honeypot-web-bait
 description: "Requested honeypot-web bait (secret files, API probes, login attempts)"
 filter: >
   evt.Meta.log_type == 'honeypot-web' && (
-    evt.Parsed.honeypot_uri matches '(?i)^/(\.env|.*/\.env)' ||
-    evt.Parsed.honeypot_uri matches '(?i)^/(\.git(/|$)|\.svn/|\.hg/|\.DS_Store)' ||
-    evt.Parsed.honeypot_uri matches '(?i)^/(\.htaccess|\.htpasswd|web\.config|\.idea/|\.vscode/)' ||
-    evt.Parsed.honeypot_uri matches '(?i)^/(\.aws/|\.ssh/|docker-compose\.yml|Dockerfile)' ||
-    evt.Parsed.honeypot_uri matches '(?i)^/(status\.php|remote\.php|wp-config\.php|config\.php)' ||
+    evt.Parsed.honeypot_uri matches '(?i)^/([.]env|.*/[.]env)' ||
+    evt.Parsed.honeypot_uri matches '(?i)^/([.]git(/|$)|[.]svn/|[.]hg/|[.]DS_Store)' ||
+    evt.Parsed.honeypot_uri matches '(?i)^/([.]htaccess|[.]htpasswd|web[.]config|[.]idea/|[.]vscode/)' ||
+    evt.Parsed.honeypot_uri matches '(?i)^/([.]aws/|[.]ssh/|docker-compose[.]yml|Dockerfile)' ||
+    evt.Parsed.honeypot_uri matches '(?i)^/(status[.]php|remote[.]php|wp-config[.]php|config[.]php)' ||
     evt.Parsed.honeypot_uri matches '(?i)^/(actuator(/|$)|manager/html|console|admin-console)' ||
-    evt.Parsed.honeypot_uri matches '(?i)^/(phpinfo(\.php)?|server-status|server-info|cgi-bin/|boaform)' ||
-    evt.Parsed.honeypot_uri matches '(?i)^/(_ignition|phpunit|j_spring_security_check|script(/|\?|$))' ||
+    evt.Parsed.honeypot_uri matches '(?i)^/(phpinfo([.]php)?|server-status|server-info|cgi-bin/|boaform)' ||
+    evt.Parsed.honeypot_uri matches '(?i)^/(_ignition|phpunit|j_spring_security_check|script(/|[?]|$))' ||
     evt.Parsed.honeypot_uri matches '(?i)^/(api2/(json|extjs)/|api/(core|firewall|diagnostics|interfaces|routes)/)' ||
-    evt.Parsed.honeypot_uri matches '(?i)^/(etc/passwd|proc/self/environ|windows/win\.ini)' ||
-    evt.Parsed.honeypot_uri matches '(?i)^/.*\.(sql|bak|old|zip|tar\.gz|tgz)' ||
-    evt.Parsed.honeypot_uri matches '(?i)\.\./|%2e%2e' ||
-    (evt.Parsed.honeypot_method == 'POST' && evt.Parsed.honeypot_uri matches '(?i)^/($|\?|(wp-login\.php|xmlrpc\.php|admin|administrator|phpmyadmin|pma|mysql|myadmin|dbadmin|index\.php|login|api/auth|api/login|j_spring_security_check|remote\.php|ocs|api2)(/|\?|$))')
+    evt.Parsed.honeypot_uri matches '(?i)^/(etc/passwd|proc/self/environ|windows/win[.]ini)' ||
+    evt.Parsed.honeypot_uri matches '(?i)^/.*[.](sql|bak|old|zip|tar[.]gz|tgz)' ||
+    evt.Parsed.honeypot_uri matches '(?i)[.][.]/|%2e%2e' ||
+    (evt.Parsed.honeypot_method == 'POST' && evt.Parsed.honeypot_uri matches '(?i)^/($|[?]|(wp-login[.]php|xmlrpc[.]php|admin|administrator|phpmyadmin|pma|mysql|myadmin|dbadmin|index[.]php|login|api/auth|api/login|j_spring_security_check|remote[.]php|ocs|api2)(/|[?]|$))')
   )
 groupby: evt.Meta.source_ip
 blackhole: 5m

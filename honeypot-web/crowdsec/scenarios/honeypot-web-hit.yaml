@@ -7,7 +7,7 @@ name: local/honeypot-web-hit
 description: "Repeated hits on the catch-all honeypot-web"
 filter: >
   evt.Meta.log_type == 'honeypot-web' &&
-  !(evt.Parsed.honeypot_uri matches '(?i)^/(favicon\.ico|apple-touch-icon.*|robots\.txt|manifest\.json|site\.webmanifest|service-worker\.js|assets/|static/)')
+  !(evt.Parsed.honeypot_uri matches '(?i)^/(favicon[.]ico|apple-touch-icon.*|robots[.]txt|manifest[.]json|site[.]webmanifest|service-worker[.]js|assets/|static/)')
 groupby: evt.Meta.source_ip
 capacity: 5
 leakspeed: 30s
