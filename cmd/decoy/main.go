@@ -327,19 +327,11 @@ func handle(w http.ResponseWriter, r *http.Request) {
 			ev["body_bytes"] = len(rawBody) // actual size, even if truncated
 		}
 
-		// Headers (opt-in)
-		if cfg != nil && cfg.LogHeaders {
-			h := make(map[string]string, len(r.Header))
-			for k, v := range r.Header {
-				h[k] = clip(strings.Join(v, ","))
+		// Headers (opt-in). Allowlist non-empty implies headers on.
+		if cfg != nil && (cfg.LogHeaders || len(cfg.LogHeaderAllowlist) > 0) {
+			if h := logRequestHeaders(r, cfg.LogHeaderAllowlist); len(h) > 0 {
+				ev["headers"] = h
 			}
-			// Never log credentials even if headers are enabled.
-			for _, k := range []string{"Authorization", "Cookie", "Proxy-Authorization"} {
-				if _, ok := h[k]; ok {
-					h[k] = "(redacted)"
-				}
-			}
-			ev["headers"] = h
 		}
 
 		if reqLog != nil {
@@ -404,6 +396,30 @@ func handle(w http.ResponseWriter, r *http.Request) {
 	}
 	w.WriteHeader(status)
 	w.Write(body)
+}
+
+// logRequestHeaders returns the headers to log. If allow is empty, all headers
+// are returned; otherwise only the allowlisted ones (matched case-insensitively
+// via canonical MIME header keys). Credential headers are always redacted.
+func logRequestHeaders(r *http.Request, allow []string) map[string]string {
+	h := map[string]string{}
+	if len(allow) > 0 {
+		for _, name := range allow {
+			if vs := r.Header.Values(name); len(vs) > 0 {
+				h[http.CanonicalHeaderKey(name)] = clip(strings.Join(vs, ","))
+			}
+		}
+	} else {
+		for k, vs := range r.Header {
+			h[k] = clip(strings.Join(vs, ","))
+		}
+	}
+	for _, k := range []string{"Authorization", "Cookie", "Proxy-Authorization"} {
+		if _, ok := h[k]; ok {
+			h[k] = "(redacted)"
+		}
+	}
+	return h
 }
 
 // pickByPath returns the first skin whose route matches the request.

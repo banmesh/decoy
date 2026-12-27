@@ -8,6 +8,30 @@ Traefik -> ModSecurity (CRS) -> nginx (access log) -> decoy (:8080)
                                    CrowdSec -> Traefik bouncer
 ```
 
+## Network layout
+
+`decoy` sits on an internal network; nginx and Traefik sit on others. The subnets below are Docker defaults for this stack — adjust to your own if you changed them. Get the current values with:
+
+```bash
+docker network inspect decoy proxy honeypot-int \
+  | jq -r '.[] | "\(.Name)  \(.IPAM.Config[].Subnet)"'
+```
+
+| Network | Typical subnet | Containers |
+|---|---|---|
+| `decoy` | `172.22.0.0/16` | `decoy` (+ nginx, so nginx can reach `decoy:8080`) |
+| `honeypot-int` | `172.29.50.0/24` | nginx / ModSecurity WAF |
+| `proxy` | `172.30.0.0/24` | Traefik |
+
+The request path is:
+
+```
+client -> Traefik (proxy) -> nginx/WAF (honeypot-int) -> decoy (decoy)
+```
+
+Each hop must append the client IP to `X-Forwarded-For` and must not replace it with its own address. nginx then resolves the real client with `real_ip_*` (see **Client IP** below).
+
+
 ## Layout
 
 ```
@@ -28,7 +52,7 @@ decoy/
 
 ## Install
 
-1. Unzip so that the folder is `/opt/docker/containers/honeypot-web-stack/decoy/`.
+1. Unzip so that the folder is `/opt/docker/containers/honeypot-web/decoy/`.
 2. Back up the current `nginx.conf`, then replace it with `decoy/nginx.conf`.
 3. Check the `set_real_ip_from` subnets against your Traefik and WAF networks.
 4. Merge `docker-compose.yml` into the stack's compose file and add the `decoy` network to nginx. Keep nginx's existing networks.
@@ -59,7 +83,81 @@ curl -i -d 'user=test&password=test' https://honeypot.example.com/login
 
 A `Host` header override only works if Traefik routes that name to the honeypot.
 
-Then confirm that the client IP in the nginx access log and in the `decoy` log is the real one, not a Traefik or WAF container. A wrong IP can make CrowdSec ban your own proxy.
+Then confirm that the client IP in the nginx access log and in the `decoy` log is the real one, not a Traefik or WAF container. A wrong IP can make CrowdSec ban your own proxy. See **Client IP** below for the fix and verification.
+
+## Client IP
+
+`decoy` logs `r.Header.Get("X-Real-IP")` as `ip`. If nginx (or the WAF) sets `X-Real-IP` to its own address instead of the real client, the log shows a private Docker IP such as `172.29.50.2` — and CrowdSec would then ban your own proxy. Confirm the field is the real client before relying on the bans:
+
+```bash
+sudo tail -1 decoy-logs/decoy.log | jq '{ip, xff: .headers["X-Forwarded-For"]}'
+```
+
+If `ip` is a private Docker address, configure `real_ip` in the nginx (and WAF) that sits between Traefik and `decoy`.
+
+### nginx.conf
+
+Add before the `server` block (or in the `http` block):
+
+```nginx
+# Trust the hops in front of nginx. Use the subnets from `docker network inspect`
+# for your stack; the values below match the defaults in "Network layout".
+set_real_ip_from 172.30.0.0/24;    # proxy (Traefik)
+set_real_ip_from 172.29.50.0/24;   # honeypot-int (WAF/nginx peers)
+set_real_ip_from 172.22.0.0/16;    # decoy network
+real_ip_header X-Forwarded-For;
+real_ip_recursive on;
+```
+
+In the `location` that proxies to `decoy`:
+
+```nginx
+location / {
+    proxy_pass http://decoy:8080;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;            # now the real client
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+```
+With `real_ip_recursive on`, nginx walks `X-Forwarded-For` from the right, skipping any address in `set_real_ip_from`, and uses the first untrusted IP as `$remote_addr`. `proxy_set_header X-Real-IP $remote_addr` then sends that client IP to `decoy`.
+
+### If ModSecurity is a separate container
+
+The WAF is the hop that sets the wrong `X-Real-IP` in that case. Give the WAF the same `set_real_ip_from` block for Traefik's subnet (`172.30.0.0/24`) and make sure it forwards `X-Forwarded-For` unchanged. Changing only the honeypot nginx is not enough — nginx can only forward what the WAF sent.
+
+```bash
+# Which containers are on which networks
+docker ps --format '{{.Names}}\t{{.Networks}}' | grep -E 'waf|modsec|nginx|traefik|decoy'
+```
+
+If `waf` is a separate container on `honeypot-int`, fix its config, not the honeypot nginx's.
+
+### Traefik forwardedHeaders (optional)
+
+Traefik appends the client IP to `X-Forwarded-For` only for trusted peers. If it appends for every peer, `X-Forwarded-For` can end up with the client IP duplicated (`172.66.147.243, 172.66.147.243`). That is cosmetic — `real_ip_recursive` still resolves it — but you can stop it by listing the WAF/nginx subnet:
+
+```yaml
+# traefik.yml
+entryPoints:
+  websecure:
+    forwardedHeaders:
+      trustedIPs:
+        - 172.29.50.0/24   # honeypot-int (WAF/nginx)
+        - 172.22.0.0/16    # decoy
+```
+### Verify
+
+```bash
+docker compose restart nginx
+# or: docker exec <nginx-container> nginx -s reload
+
+curl -s -H 'Host: gitea.example.com' http://localhost:8080/ > /dev/null
+sudo tail -1 decoy-logs/decoy.log | jq '{ip, host, uri, xff: .headers["X-Forwarded-For"]}'
+```
+
+Expected: `ip` is the public client address, `xff` still shows the chain. If `ip` is still `172.29.50.2`, the `set_real_ip_from` list is missing the subnet the previous hop is on — re-run `docker network inspect` and add it.
+
 
 ## Configuration
 
@@ -68,15 +166,23 @@ All settings are environment variables. Defaults match docker-compose.yml.
 | Variable | 	Default	 | Meaning |
 |:---|:---:|:---|
 | SKINS_DIR  |	skins	| Skins directory |
- | NAMES_FILE| —| Path to names.json; unset turns the name list off |
+ | NAMES_FILE|—| Path to names.json; unset turns the name list off |
 | UNMATCHED	 | ""	| Skin for a listed name that matches no hosts regex: empty = fallback, rotate = a fixed pick per name (changes if skins are added or removed), or a skin name |
 | DECOY_LOG_ENABLED |	true | Write request logs to file; false = stdout |
 | DECOY_LOG	| /var/log/decoy/decoy.log | Log file path |
-| DECOY_LOG_MAX_BYTES |	10485760 | Rotate when the active file exceeds this; 0 = no rotation |
-| DECOY_LOG_MAX_FILES |	5 |	Rotated backups to keep |
+| DECOY_LOG_MAX_BYTES |10485760 | Rotate when the active file exceeds this; 0 = no rotation |
+| DECOY_LOG_MAX_FILES |5 |	Rotated backups to keep |
 | DECOY_LOG_BODY_BYTES |	2048 |	Max body bytes to log; 0 = don't log body |
-| DECOY_LOG_HEADERS	false | Log request headers (Authorization, Cookie, Proxy-Authorization redacted) |
+| DECOY_LOG_HEADERS	| false | Log request headers (`Authorization`, `Cookie`, `Proxy-Authorization` redacted) |
+| DECOY_LOG_HEADER_ALLOWLIST | — | Comma-separated header names to log instead of all; setting it implies headers are logged |
 | DECOY_PATH_FALLBACK |	false |	Route unmatched hosts by path across skins |
+
+### Note
+- `DECOY_LOG_HEADERS=true` logs every request header (with `Authorization`,
+- `Cookie`, and `Proxy-Authorization` redacted). To log only a few, set
+- `DECOY_LOG_HEADER_ALLOWLIST` to a comma-separated list, e.g.
+- `User-Agent,Referer,X-Forwarded-For,Content-Type`. A non-empty allowlist turns header logging on by itself; 
+- `DECOY_LOG_HEADERS=true` with no allowlist logs the full set. Header names are matched case-insensitively and written in canonical form in the log. (`Authorization`, `Cookie`, `Proxy-Authorization` allways redacted)
 
 ## Skins
 
@@ -360,6 +466,8 @@ Expected:
 | listed name → unassigned		 | _common | true | fallback |
 | no match (with PathFallback on) | path skin	| false	| path |
 
+## Docker Images
+- [mp0185/decoy](https://hub.docker.com/r/mp0185/decoy)
 
 ## License
 MIT — see [LICENSE](LICENSE).

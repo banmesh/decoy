@@ -1,0 +1,44 @@
+{
+  "hosts": ["^gitea\\."],
+  "routes": [
+    {
+      "method": "POST",
+      "path": "/user/login|/login",
+      "status": 200,
+      "headers": { "Content-Type": "text/html; charset=utf-8", "Server": "nginx" },
+      "file": "login.html",
+      "vars": {
+        "title": "Sign In - Gitea: Git with a cup of tea",
+        "heading": "Gitea",
+        "error": "The username or password is incorrect.",
+        "action": "/user/login",
+        "button": "Sign In",
+        "fields": [
+          { "type": "text", "name": "user_name", "placeholder": "Username or email", "autofocus": true },
+          { "type": "password", "name": "password", "placeholder": "Password" }
+        ]
+      }
+    },
+    {
+      "path": "/user/login|/login",
+      "status": 200,
+      "headers": { "Content-Type": "text/html; charset=utf-8", "Server": "nginx" },
+      "file": "login.html",
+      "vars": {
+        "title": "Sign In - Gitea: Git with a cup of tea",
+        "heading": "Gitea",
+        "action": "/user/login",
+        "button": "Sign In",
+        "fields": [
+          { "type": "text", "name": "user_name", "placeholder": "Username or email", "autofocus": true },
+          { "type": "password", "name": "password", "placeholder": "Password" }
+        ]
+      }
+    }
+  ],
+  "default": {
+    "status": 404,
+    "headers": { "Content-Type": "text/html", "Server": "nginx" },
+    "body": "<html><head><title>404 Not Found</title></head><body><h1>404 Not Found</h1></body></html>"
+  }
+}

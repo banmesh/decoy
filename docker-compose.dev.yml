@@ -16,8 +16,9 @@ services:
       DECOY_LOG_MAX_BYTES: "10485760"
       DECOY_LOG_MAX_FILES: "5"
       DECOY_LOG_BODY_BYTES: "2048"
-      DECOY_LOG_HEADERS: "false"
-      DECOY_PATH_FALLBACK: "true"   # optional
+      DECOY_LOG_HEADERS: "true" #  "false" | "true" to log all headers
+      #DECOY_LOG_HEADER_ALLOWLIST: "User-Agent,Referer,X-Forwarded-For,Content-Type" #Empty DECOY_LOG_HEADER_ALLOWLIST (or unset) with DECOY_LOG_HEADERS: "true" gives the full header dump you have now.
+      DECOY_PATH_FALLBACK: "false" # zz-default in skins
     volumes:
       - ./skins:/skins:ro
       - decoy-names:/names:ro

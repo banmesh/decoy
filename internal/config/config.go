@@ -4,16 +4,18 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"strings"
 )
 
 type Config struct {
-	LogEnabled   bool
-	LogPath      string
-	LogMaxBytes  int64 // rotate when the active file exceeds this
-	LogMaxFiles  int   // keep N rotated files
-	LogBodyBytes int   // max bytes of body to log; 0 = don't log body
-	LogHeaders   bool  // log request headers
-	PathFallback bool  // route unmatched hosts by request path
+	LogEnabled         bool
+	LogPath            string
+	LogMaxBytes        int64    // rotate when the active file exceeds this
+	LogMaxFiles        int      // keep N rotated files
+	LogBodyBytes       int      // max bytes of body to log; 0 = don't log body
+	LogHeaders         bool     // log request headers
+	LogHeaderAllowlist []string // if non-empty: only these headers are logged; implies headers-on
+	PathFallback       bool     // route unmatched hosts by request path
 }
 
 func Load() (*Config, error) {
@@ -38,10 +40,26 @@ func Load() (*Config, error) {
 	if c.LogHeaders, err = envBool("DECOY_LOG_HEADERS", false); err != nil {
 		return nil, fmt.Errorf("DECOY_LOG_HEADERS: %w", err)
 	}
+	c.LogHeaderAllowlist = envList("DECOY_LOG_HEADER_ALLOWLIST")
 	if c.PathFallback, err = envBool("DECOY_PATH_FALLBACK", false); err != nil {
 		return nil, fmt.Errorf("DECOY_PATH_FALLBACK: %w", err)
 	}
 	return c, nil
+}
+
+// envList reads a comma-separated list; empty values are skipped.
+func envList(k string) []string {
+	v := os.Getenv(k)
+	if v == "" {
+		return nil
+	}
+	var out []string
+	for _, s := range strings.Split(v, ",") {
+		if s = strings.TrimSpace(s); s != "" {
+			out = append(out, s)
+		}
+	}
+	return out
 }
 
 func envBool(s string, defaultVal bool) (bool, error) {

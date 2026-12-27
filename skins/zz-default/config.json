@@ -2,19 +2,59 @@
   "hosts": [".*"],
   "routes": [
     {
+      "method": "PROPFIND",
+      "path": ".*",
+      "status": 405,
+      "headers": {
+        "Content-Type": "text/html",
+        "Server": "nginx",
+        "Allow": "GET, HEAD, POST, OPTIONS"
+      },
+      "body": "<html><head><title>405 Not Allowed</title></head><body><center><h1>405 Not Allowed</h1></center><hr><center>nginx</center></body></html>"
+    },
+    {
+      "method": "OPTIONS",
+      "path": ".*",
+      "status": 200,
+      "headers": {
+        "Server": "nginx",
+        "Allow": "GET, HEAD, POST, OPTIONS"
+      },
+      "body": ""
+    },
+    {
       "method": "POST",
       "path": "/|/login|/signin",
       "status": 401,
       "headers": { "Content-Type": "text/html; charset=utf-8", "Server": "nginx" },
       "file": "login.html",
-      "vars": { ... }
+      "vars": {
+        "title": "Sign in",
+        "heading": "Sign in",
+        "error": "Invalid username or password.",
+        "action": "/login",
+        "button": "Sign in",
+        "fields": [
+          { "type": "text", "name": "username", "placeholder": "Username", "autofocus": true },
+          { "type": "password", "name": "password", "placeholder": "Password" }
+        ]
+      }
     },
     {
       "path": "/|/login|/signin",
       "status": 200,
       "headers": { "Content-Type": "text/html; charset=utf-8", "Server": "nginx" },
       "file": "login.html",
-      "vars": { ... }
+      "vars": {
+        "title": "Sign in",
+        "heading": "Sign in",
+        "action": "/login",
+        "button": "Sign in",
+        "fields": [
+          { "type": "text", "name": "username", "placeholder": "Username", "autofocus": true },
+          { "type": "password", "name": "password", "placeholder": "Password" }
+        ]
+      }
     },
     {
       "path": "/\\.env(\\..*)?|/.*/\\.env(\\..*)?",
