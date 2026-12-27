@@ -1,0 +1,29 @@
+# /etc/crowdsec/parsers/s01-parse/modsecurity-nginx-error.yaml
+#
+# Parses ModSecurity v3 (nginx connector) warnings from the error log of the CRS nginx image,
+# e.g.  ... ModSecurity: Warning. ... [id "942100"] ... , client: 203.0.113.7, server: ...
+#
+# The hub's crowdsecurity/modsecurity parser targets Apache error logs ("not tested with nginx"),
+# so this local parser sets the three fields the local/modsecurity-* scenarios use:
+#   log_type=modsecurity, source_ip, rule_id
+#
+# UNTESTED against live output: validate with
+#   docker logs honeypot-waf 2>&1 | grep ModSecurity | head -5 > sample.log
+#   cscli explain --file sample.log --type modsecurity -v
+# If you already have a parser that sets these three meta fields for the nginx lines, skip this one.
+name: local/modsecurity-nginx-error
+description: Parse ModSecurity v3 warnings from the CRS nginx image error log
+filter: "evt.Parsed.program == 'modsecurity'"
+onsuccess: next_stage
+grok:
+  pattern: '.*ModSecurity: %{DATA}\[id "%{DATA:ruleid}"\].*client: %{IP:sourcehost},.*'
+  apply_on: message
+statics:
+  - meta: log_type
+    value: modsecurity
+  - meta: service
+    value: http
+  - meta: source_ip
+    expression: evt.Parsed.sourcehost
+  - meta: rule_id
+    expression: evt.Parsed.ruleid
