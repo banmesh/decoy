@@ -1,6 +1,6 @@
 type: leaky
 name: local/modsecurity-sqli
-description: "Detect repeated OWASP CRS SQL injection violations"
+description: "Detect OWASP CRS SQL injection violations"
 
 filter: |
   evt.Meta.log_type == 'modsecurity'
@@ -8,8 +8,7 @@ filter: |
   && evt.Meta.rule_ids contains ',942'
 
 groupby: evt.Meta.source_ip
-distinct: evt.Meta.rule_ids
-capacity: 2
+capacity: 1
 leakspeed: 20s
 blackhole: 5m
 

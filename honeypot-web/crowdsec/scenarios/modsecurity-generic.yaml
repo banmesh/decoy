@@ -1,0 +1,21 @@
+type: leaky
+name: local/modsecurity-generic
+description: "Detect any OWASP CRS violation not covered by a family scenario"
+filter: |
+  evt.Meta.log_type == 'modsecurity'
+  && evt.Meta.source_ip != ''
+  && evt.Meta.rule_ids != ',,'
+groupby: evt.Meta.source_ip
+capacity: 3
+leakspeed: 20s
+blackhole: 10m
+labels:
+  service: http
+  type: exploit
+  confidence: 2
+  spoofable: 0
+  classification:
+    - attack.T1190
+  behavior: "http:exploit"
+  label: "ModSecurity generic violation"
+  remediation: true

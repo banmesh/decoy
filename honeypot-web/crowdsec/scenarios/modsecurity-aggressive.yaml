@@ -8,8 +8,7 @@ filter: |
   && evt.Meta.rule_ids != ',,'
 
 groupby: evt.Meta.source_ip
-distinct: evt.Meta.rule_ids
-capacity: 8
+capacity: 4
 leakspeed: 10s
 blackhole: 10m
 

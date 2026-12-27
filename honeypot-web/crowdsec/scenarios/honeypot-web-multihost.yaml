@@ -1,0 +1,13 @@
+type: leaky
+name: local/honeypot-web-multihost
+description: "Same IP probing many honeypot hostnames"
+filter: "evt.Meta.log_type == 'honeypot-web'"
+groupby: evt.Meta.source_ip
+distinct: evt.Meta.target_host
+capacity: 5
+leakspeed: 60s
+blackhole: 10m
+labels:
+  service: honeypot-web
+  type: scan
+  remediation: true

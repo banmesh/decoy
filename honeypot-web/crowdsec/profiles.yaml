@@ -60,6 +60,62 @@ decisions:
     duration: 12h
 on_success: break
 ---
+name: honeypot_methods
+filters:
+  - Alert.GetScenario() == "local/honeypot-web-methods"
+decisions:
+  - type: ban
+    duration: 24h
+on_success: break
+---
+name: honeypot_multihost
+filters:
+  - Alert.GetScenario() == "local/honeypot-web-multihost"
+decisions:
+  - type: ban
+    duration: 24h
+on_success: break
+---
+name: honeypot_multihost
+filters:
+  - Alert.GetScenario() == "local/honeypot-web-multihost"
+decisions:
+  - type: ban
+    duration: 24h
+on_success: break
+---
+name: modsecurity_rce
+filters:
+  - Alert.GetScenario() in ["local/modsecurity-rce", "local/modsecurity-aggressive"]
+decisions:
+  - type: ban
+    duration: 72h
+on_success: break
+---
+name: modsecurity_attack
+filters:
+  - Alert.GetScenario() in ["local/modsecurity-sqli", "local/modsecurity-xss", "local/modsecurity-scanner"]
+decisions:
+  - type: ban
+    duration: 24h
+on_success: break
+---
+name: modsecurity_lfi_rfi_php
+filters:
+  - Alert.GetScenario() in ["local/modsecurity-lfi", "local/modsecurity-rfi", "local/modsecurity-php"]
+decisions:
+  - type: ban
+    duration: 72h
+on_success: break
+---
+name: modsecurity_generic
+filters:
+  - Alert.GetScenario() == "local/modsecurity-generic"
+decisions:
+  - type: ban
+    duration: 12h
+on_success: break
+---
 # Default profiles (stock CrowdSec; keep or replace with your existing ones)
 name: default_ip_remediation
 filters:

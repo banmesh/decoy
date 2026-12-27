@@ -8,7 +8,6 @@ filter: |
   && evt.Meta.rule_ids contains ',913'
 
 groupby: evt.Meta.source_ip
-distinct: evt.Meta.rule_ids
 capacity: 1
 leakspeed: 20s
 blackhole: 5m

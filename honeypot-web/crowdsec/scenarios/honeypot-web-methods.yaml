@@ -1,0 +1,14 @@
+# Detects WebDAV and destructive HTTP methods against the honeypot.
+# Real browsers on a login page only send GET, HEAD, POST, OPTIONS.
+type: trigger
+name: local/honeypot-web-methods
+description: "Unusual HTTP method against honeypot-web (WebDAV / destructive)"
+filter: >
+  evt.Meta.log_type == 'honeypot-web' &&
+  evt.Parsed.honeypot_method in ["PROPFIND", "PROPPATCH", "MKCOL", "COPY", "MOVE", "LOCK", "UNLOCK", "PUT", "DELETE", "TRACE", "TRACK", "CONNECT"]
+groupby: evt.Meta.source_ip
+blackhole: 5m
+labels:
+  service: honeypot-web
+  type: scan
+  remediation: true

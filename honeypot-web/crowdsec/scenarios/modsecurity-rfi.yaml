@@ -1,0 +1,21 @@
+type: leaky
+name: local/modsecurity-rfi
+description: "Detect OWASP CRS Remote File Inclusion violations"
+filter: |
+  evt.Meta.log_type == 'modsecurity'
+  && evt.Meta.source_ip != ''
+  && evt.Meta.rule_ids contains ',931'
+groupby: evt.Meta.source_ip
+capacity: 1
+leakspeed: 20s
+blackhole: 5m
+labels:
+  service: http
+  type: exploit
+  confidence: 3
+  spoofable: 0
+  classification:
+    - attack.T1190
+  behavior: "http:exploit"
+  label: "ModSecurity RFI"
+  remediation: true

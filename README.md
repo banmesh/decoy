@@ -130,6 +130,16 @@ The WAF is the hop that sets the wrong `X-Real-IP` in that case. Give the WAF th
 # Which containers are on which networks
 docker ps --format '{{.Names}}\t{{.Networks}}' | grep -E 'waf|modsec|nginx|traefik|decoy'
 ```
+List all IPs of all running docker containers
+
+```bash
+# Reference: https://stackoverflow.com/a/36883565/109747
+docker inspect --format='{{.Name}} - {{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' $(docker ps -aq)
+
+# Reference: https://stackoverflow.com/a/63023383/109747
+docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}} %tab% {{.Name}}' $(docker ps -aq) \
+  | sed 's#%tab%#\t#g' | sed 's#/##g' | sort -t . -k 1,1n -k 2,2n -k 3,3n -k 4,4n
+```
 
 If `waf` is a separate container on `honeypot-int`, fix its config, not the honeypot nginx's.
 

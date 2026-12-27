@@ -1,0 +1,126 @@
+services:
+  honeypot-waf:
+    # The realip overlay below was written for this exact pin. On a newer tag it
+    # should be harmless, but check the audit log shows the real client IP.
+    #image: owasp/modsecurity-crs:4.3.0-nginx-alpine-202406090906
+    image: owasp/modsecurity-crs:4.25.2-nginx-alpine-lts
+    container_name: honeypot-waf
+    restart: unless-stopped
+    environment:
+      - BACKEND=http://honeypot-web:80
+      - PARANOIA=2
+      - ANOMALY_INBOUND=10
+      - ANOMALY_OUTBOUND=5
+      - REPORTING_LEVEL=2
+      - MODSEC_RULE_ENGINE=DetectionOnly   # log, never block: the honeypot-web should keep talking
+      - MODSEC_AUDIT_ENGINE=RelevantOnly   # only requests that matched a rule are written to the audit log
+      - MODSEC_AUDIT_LOG_FORMAT=JSON
+      - MODSEC_AUDIT_LOG_TYPE=Serial
+      - MODSEC_AUDIT_LOG=/var/log/modsec/audit.log
+      - MODSEC_AUDIT_LOG_RELEVANT_STATUS=.+
+      - # Write ModSecurity alerts to a persistent Nginx error log
+      - ERRORLOG=/var/log/modsec/error.log
+      # Real client IP (location-level, used by the image's proxy_backend.conf)
+      - REAL_IP_HEADER=X-Real-IP
+      - SET_REAL_IP_FROM=10.0.0.0/8,172.16.0.0/12,192.168.0.0/16
+      - REAL_IP_RECURSIVE=on
+    volumes:
+      - ./waf-logs:/var/log/modsec        # chown to the container's uid (see README)
+      # http-level real_ip so ModSecurity sees the client IP, not Traefik's
+      - ./waf/realip.conf:/etc/nginx/conf.d/zz-realip.conf:ro
+    networks:
+      - proxy          # Traefik reaches the WAF here (http://honeypot-waf:8080)
+      - honeypot-int   # WAF reaches the honeypot-web here
+    labels:
+      - "traefik.enable=true"
+
+      # HTTP router
+      - "traefik.http.routers.honeypot-http.entrypoints=web"
+      - "traefik.http.routers.honeypot-http.rule=PathPrefix(`/`)"
+      - "traefik.http.routers.honeypot-http.priority=1"
+      - "traefik.http.routers.honeypot-http.service=honeypot-web"
+      - "traefik.http.routers.honeypot-http.middlewares=redirect-to-https@file"
+
+      # HTTPS router
+      - "traefik.http.routers.honeypot-https.entrypoints=websecure"
+      - "traefik.http.routers.honeypot-https.rule=PathPrefix(`/`)"
+      - "traefik.http.routers.honeypot-https.priority=1"
+      - "traefik.http.routers.honeypot-https.service=honeypot-web"
+      - "traefik.http.routers.honeypot-https.middlewares=crowdsec-bouncer@file"
+      - "traefik.http.routers.honeypot-https.tls=true"
+      - "traefik.http.routers.honeypot-https.tls.certresolver=inwx"
+      - "traefik.http.routers.honeypot-https.tls.domains[0].main=example.com"
+      - "traefik.http.routers.honeypot-https.tls.domains[0].sans=*.example.com"
+
+      # WAF backend
+      - "traefik.http.services.honeypot-web.loadbalancer.server.port=8080"
+
+  honeypot-web:
+    image: nginx:alpine
+    container_name: honeypot-web
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /var/cache/nginx
+      - /var/run
+      - /tmp
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETGID, SETUID]   # nginx workers drop to the nginx user
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./honeypot-web-logs:/var/log/honeypot
+    networks:
+      - honeypot-int   # only the WAF can reach it
+      - decoy
+
+  decoy:
+    container_name: decoy
+    image: mp0185/decoy
+    restart: unless-stopped
+    environment:
+      SKINS_DIR: /skins
+      NAMES_FILE: /names/names.json.example   # remove to turn the name list off
+      UNMATCHED: ""                   # "", "rotate" or a skin name
+      DECOY_LOG_ENABLED: "true"
+      DECOY_LOG: /var/log/decoy/decoy.log
+      DECOY_LOG_MAX_BYTES: "10485760"
+      DECOY_LOG_MAX_FILES: "5"
+      DECOY_LOG_BODY_BYTES: "2048"
+      DECOY_LOG_HEADERS: "false" # "true" to log all headers
+      DECOY_LOG_HEADER_ALLOWLIST: "User-Agent,Referer,X-Forwarded-For,Content-Type" #Empty DECOY_LOG_HEADER_ALLOWLIST (or unset) with DECOY_LOG_HEADERS: "true" gives the full header dump you have now.
+      DECOY_PATH_FALLBACK: "false" # zz-default in skins
+    volumes:
+      - ./skins:/skins:ro
+      - decoy-names:/names:ro
+      - ./decoy-logs:/var/log/decoy
+    read_only: true
+    cap_drop: [ ALL ]
+    security_opt: [ "no-new-privileges:true" ]
+    mem_limit: 128m
+    pids_limit: 100
+    networks:
+      - decoy
+
+volumes:
+  decoy-names:
+  #decoy-logs: # optional
+
+networks:
+  proxy:
+    name: proxy
+    external: true
+  decoy:
+    name: decoy
+    internal: true
+  honeypot-int:
+    name: honeypot-int
+    internal: true
+    ipam:
+      config:
+        - subnet: 172.31.50.0/24
+
+
+
+  

@@ -1,6 +1,6 @@
 type: leaky
 name: local/modsecurity-rce
-description: "Detect repeated OWASP CRS RCE violations"
+description: "Detect OWASP CRS RCE violations"
 
 filter: |
   evt.Meta.log_type == 'modsecurity'
@@ -8,7 +8,6 @@ filter: |
   && evt.Meta.rule_ids contains ',932'
 
 groupby: evt.Meta.source_ip
-distinct: evt.Meta.rule_ids
 capacity: 1
 leakspeed: 30s
 blackhole: 10m
