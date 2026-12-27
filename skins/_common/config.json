@@ -535,10 +535,8 @@
     }
   ],
   "default": {
-    "status": 200,
-    "headers": {
-      "Content-Type": "text/html"
-    },
-    "body": "<html><head><title>Login</title></head><body>It works</body></html>"
+    "status": 404,
+    "headers": { "Content-Type": "text/html", "Server": "nginx" },
+    "body": "<html><head><title>404 Not Found</title></head><body><center><h1>404 Not Found</h1></center><hr><center>nginx</center></body></html>"
   }
 }
