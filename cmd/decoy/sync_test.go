@@ -64,7 +64,9 @@ func TestSyncInvalidSourceStopsAtStartup(t *testing.T) {
 				}
 			case <-time.After(3 * time.Second):
 				_ = cmd.Process.Kill()
-				<-done
+				if err := <-done; err == nil {
+					t.Error("sync helper exited without an error after being killed")
+				}
 				t.Fatalf("sync did not stop after the initial failure: %s", output.String())
 			}
 		})

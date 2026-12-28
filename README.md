@@ -558,4 +558,4 @@ Expected:
 ## License
 MIT — see [LICENSE](LICENSE).
 
-[Coraza](https://github.com/corazawaf/coraza). License: [Apache-2.0](https://github.com/corazawaf/coraza/blob/master/LICENSE).
+[Coraza](https://github.com/corazawaf/coraza). - License: [Apache-2.0](https://github.com/corazawaf/coraza/blob/master/LICENSE).

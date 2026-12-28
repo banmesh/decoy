@@ -96,9 +96,12 @@ func namesFromTraefik(base, service string) ([]string, error) {
 			return nil, err
 		}
 		body, err := io.ReadAll(io.LimitReader(res.Body, 8<<20))
-		res.Body.Close()
+		closeErr := res.Body.Close()
 		if err != nil {
 			return nil, err
+		}
+		if closeErr != nil {
+			return nil, fmt.Errorf("close Traefik API response: %w", closeErr)
 		}
 		if res.StatusCode != http.StatusOK {
 			return nil, fmt.Errorf("traefik API: %s", res.Status)
@@ -187,7 +190,9 @@ func runSync(args []string) {
 		certDirs = append(certDirs, v)
 		return nil
 	})
-	f.Parse(args)
+	if err := f.Parse(args); err != nil {
+		log.Fatalf("sync flags: %v", err)
+	}
 	if *acme == "" && *traefik == "" && len(certDirs) == 0 {
 		log.Fatal("sync needs -acme, -traefik or -certs")
 	}

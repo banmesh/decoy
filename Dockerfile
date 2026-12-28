@@ -25,5 +25,7 @@ COPY --from=build /out/decoy /decoy
 
 WORKDIR /
 USER nonroot:nonroot
+
 EXPOSE 8080
+HEALTHCHECK CMD wget -qO- http://127.0.0.1:8081/healthz || exit 1
 ENTRYPOINT ["/decoy"]

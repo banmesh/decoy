@@ -202,15 +202,22 @@ func find(s *Skin, r *http.Request) *Route {
 // stamp changes whenever a file is added, removed or modified.
 func stamp(dir string) uint64 {
 	h := fnv.New64a()
-	filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
+	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
-			return nil
+			return err
 		}
-		if i, err := d.Info(); err == nil {
-			fmt.Fprint(h, p, i.Size(), i.ModTime().UnixNano())
+		i, err := d.Info()
+		if err != nil {
+			return err
+		}
+		if _, err := fmt.Fprint(h, p, i.Size(), i.ModTime().UnixNano()); err != nil {
+			return err
 		}
 		return nil
 	})
+	if err != nil {
+		log.Printf("stamp %s: %v", dir, err)
+	}
 	return h.Sum64()
 }
 
@@ -376,7 +383,7 @@ func handle(w http.ResponseWriter, r *http.Request) {
 		status = route.Status
 	}
 	w.WriteHeader(status)
-	w.Write(body)
+	_, _ = w.Write(body)
 }
 
 // logRequestHeaders returns the headers to log. If allow is empty, all headers
@@ -496,10 +503,18 @@ func main() {
 			log.Fatalf("waf: %v", err)
 		}
 	}
+
+	// Separate listener so /healthz never shadows a path of the app.
+	health := &http.Server{Addr: ":8081", ReadHeaderTimeout: 5 * time.Second,
+		Handler: http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok\n")) })}
+	go func() { log.Fatal(health.ListenAndServe()) }()
+
 	srv := &http.Server{
 		Addr: ":8080", Handler: handler,
 		ReadTimeout: 10 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 60 * time.Second,
 	}
-	fmt.Fprintf(os.Stdout, "Server started on %s\n", srv.Addr)
+	if _, err := fmt.Fprintf(os.Stdout, "Server started on %s\n", srv.Addr); err != nil {
+		log.Printf("write startup message: %v", err)
+	}
 	log.Fatal(srv.ListenAndServe())
 }

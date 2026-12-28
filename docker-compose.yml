@@ -35,6 +35,12 @@ services:
     mem_limit: 384m                  # 128m is enough with DECOY_WAF "false"
     pids_limit: 100
     networks: [decoy]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8081/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
 
   # Option A: read acme.json. No network at all.
   decoy-sync:
