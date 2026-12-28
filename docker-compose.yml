@@ -1,5 +1,6 @@
 # Merge into honeypot-stack. The nginx service must join the "decoy" network too,
 # in addition to the networks it already has.
+# WAF: inline (DECOY_WAF "true") or classic ModSecurity in front ("false"). See README.
 services:
   decoy:
     # container_name: decoy
@@ -9,7 +10,7 @@ services:
     restart: unless-stopped
     environment:
       SKINS_DIR: /skins
-      NAMES_FILE: /names/names.json.example   # remove to turn the name list off
+      NAMES_FILE: /names/names.json  # remove to turn the name list off
       UNMATCHED: ""                   # "", "rotate" or a skin name
       DECOY_LOG_ENABLED: "true"
       DECOY_LOG: /var/log/decoy/decoy.log
@@ -19,15 +20,19 @@ services:
       DECOY_LOG_HEADERS: "false" # "true" to log all headers
       DECOY_LOG_HEADER_ALLOWLIST: "User-Agent,Referer,X-Forwarded-For,Content-Type" #Empty DECOY_LOG_HEADER_ALLOWLIST (or unset) with DECOY_LOG_HEADERS: "true" gives the full header dump you have now.
       DECOY_PATH_FALLBACK: "false" # zz-default in skins
+      DECOY_WAF: "true"               # "false" if ModSecurity stays in front
+      DECOY_WAF_RULES_FILE: /waf/custom-rules.conf
 
     volumes:
       - ./skins:/skins:ro
+      - ./waf/custom-rules.conf:/waf/custom-rules.conf:ro
       - decoy-names:/names:ro
       - decoy-logs:/var/log/decoy
+    tmpfs: ["/tmp:rw,noexec,nosuid,nodev,size=32m,mode=1777"]
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
-    mem_limit: 128m
+    mem_limit: 384m                  # 128m is enough with DECOY_WAF "false"
     pids_limit: 100
     networks: [decoy]
 
@@ -42,7 +47,12 @@ services:
     user: "0"   # acme.json is root-owned, mode 600
     network_mode: none
     volumes:
-      - /path/to/acme.json:/acme.json:ro   # adjust
+      - type: bind
+        source: ${TRAEFIK_ACME_FILE:?Set TRAEFIK_ACME_FILE to the absolute path of an existing acme.json}
+        target: /acme.json
+        read_only: true
+        bind:
+          create_host_path: false
       - decoy-names:/names
     read_only: true
     cap_drop: [ALL]
@@ -65,6 +75,7 @@ services:
 volumes:
   decoy-names:
   decoy-logs: # optional
+
 
 networks:
   decoy:

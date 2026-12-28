@@ -20,10 +20,10 @@ import (
 	"strings"
 	"sync/atomic"
 	"time"
-	"unicode/utf8" // FIX: clip on rune boundary
 
 	"decoy/internal/config"
 	logger "decoy/internal/log"
+	"decoy/internal/util"
 )
 
 type Route struct {
@@ -248,22 +248,6 @@ func watch(dir string, last uint64) {
 	}
 }
 
-func clip(s string) string {
-	return clipN(s, 512)
-}
-
-// clipN truncates s to at most n bytes without splitting a UTF-8 rune.
-func clipN(s string, n int) string {
-	if n <= 0 || len(s) <= n {
-		return s
-	}
-	// back up to a rune boundary
-	for n > 0 && !utf8.RuneStart(s[n]) {
-		n--
-	}
-	return s[:n]
-}
-
 func handle(w http.ResponseWriter, r *http.Request) {
 	host := r.Host
 	if h, _, err := net.SplitHostPort(host); err == nil {
@@ -279,11 +263,8 @@ func handle(w http.ResponseWriter, r *http.Request) {
 	var rawBody []byte
 	if cfg != nil && cfg.LogBodyBytes > 0 {
 		rawBody, _ = io.ReadAll(io.LimitReader(r.Body, int64(cfg.LogBodyBytes)))
-		// Restore the body so ParseForm and handlers still see it.
-		// If the body was longer than the cap, we only restore what we read;
-		// the remainder is gone, which is acceptable for a honeypot that
-		// only parses forms. If you need full fidelity, read up to 64<<10
-		// into a buffer instead and slice for logging.
+		// Put the captured prefix back in front of the unread rest, so
+		// ParseForm still sees the whole body.
 		r.Body = io.NopCloser(io.MultiReader(bytes.NewReader(rawBody), r.Body))
 	}
 
@@ -291,7 +272,7 @@ func handle(w http.ResponseWriter, r *http.Request) {
 	form := map[string]string{}
 	for k, v := range r.PostForm {
 		if len(form) < 20 {
-			form[clip(k)] = clip(strings.Join(v, ","))
+			form[util.Clip(k)] = util.Clip(strings.Join(v, ","))
 		}
 	}
 	user, pass, basic := r.BasicAuth()
@@ -305,8 +286,8 @@ func handle(w http.ResponseWriter, r *http.Request) {
 		}
 		ev := map[string]any{
 			"time": time.Now().UTC().Format(time.RFC3339), "ip": r.Header.Get("X-Real-IP"),
-			"skin": s.name, "host": clip(host), "method": r.Method, "uri": clip(r.RequestURI),
-			"status": status, "ua": clip(r.UserAgent()),
+			"skin": s.name, "host": util.Clip(host), "method": r.Method, "uri": util.Clip(r.RequestURI),
+			"status": status, "ua": util.Clip(r.UserAgent()),
 			"listed_host": listed, // FIX: was known_host
 			"match":       source, // FIX: names / hosts / path / fallback
 		}
@@ -314,7 +295,7 @@ func handle(w http.ResponseWriter, r *http.Request) {
 			ev["form"] = form
 		}
 		if basic {
-			ev["basic_user"], ev["basic_pass"] = clip(user), clip(pass)
+			ev["basic_user"], ev["basic_pass"] = util.Clip(user), util.Clip(pass)
 		}
 
 		// Body (bounded, already captured above)
@@ -323,8 +304,8 @@ func handle(w http.ResponseWriter, r *http.Request) {
 			if len(b) > cfg.LogBodyBytes {
 				b = b[:cfg.LogBodyBytes]
 			}
-			ev["body"] = clipN(string(b), cfg.LogBodyBytes)
-			ev["body_bytes"] = len(rawBody) // actual size, even if truncated
+			ev["body"] = util.ClipN(string(b), cfg.LogBodyBytes)
+			ev["body_bytes"] = r.ContentLength // declared size; -1 if unknown (chunked)
 		}
 
 		// Headers (opt-in). Allowlist non-empty implies headers on.
@@ -406,12 +387,12 @@ func logRequestHeaders(r *http.Request, allow []string) map[string]string {
 	if len(allow) > 0 {
 		for _, name := range allow {
 			if vs := r.Header.Values(name); len(vs) > 0 {
-				h[http.CanonicalHeaderKey(name)] = clip(strings.Join(vs, ","))
+				h[http.CanonicalHeaderKey(name)] = util.Clip(strings.Join(vs, ","))
 			}
 		}
 	} else {
 		for k, vs := range r.Header {
-			h[k] = clip(strings.Join(vs, ","))
+			h[k] = util.Clip(strings.Join(vs, ","))
 		}
 	}
 	for _, k := range []string{"Authorization", "Cookie", "Proxy-Authorization"} {
@@ -509,8 +490,14 @@ func main() {
 	}
 	current.Store(st)
 	go watch(dir, first)
+	var handler http.Handler = http.HandlerFunc(handle)
+	if cfg.WAF {
+		if handler, err = withWAF(handler, cfg.WAFRulesFile); err != nil {
+			log.Fatalf("waf: %v", err)
+		}
+	}
 	srv := &http.Server{
-		Addr: ":8080", Handler: http.HandlerFunc(handle),
+		Addr: ":8080", Handler: handler,
 		ReadTimeout: 10 * time.Second, WriteTimeout: 10 * time.Second, IdleTimeout: 60 * time.Second,
 	}
 	fmt.Fprintf(os.Stdout, "Server started on %s\n", srv.Addr)

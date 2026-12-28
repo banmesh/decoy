@@ -1,11 +1,63 @@
 # decoy
 
-A config-driven HTTP honeypot responder written in Go (standard library only). It runs behind nginx and serves fake login pages and bait files defined in JSON, reloading them without a restart.
+A config-driven HTTP honeypot responder written in Go, with an optional built-in WAF ([Coraza](https://coraza.io) with the OWASP CRS). It runs behind nginx and serves fake login pages and bait files defined in JSON, reloading them without a restart.
+
+## WAF: inline or classic
+
+CRS detection can run in one of two places. Pick one, otherwise every match is logged twice.
+
+**Inline** (`DECOY_WAF=true`, the default): decoy runs Coraza itself, no WAF container needed.
+
+```
+Traefik -> nginx (access log) -> decoy [Coraza + CRS] (:8080)
+             |                     |
+             +----> CrowdSec <-----+   -> Traefik bouncer
+```
+
+**Classic** (`DECOY_WAF=false`): a separate ModSecurity container sits in front of nginx.
 
 ```
 Traefik -> ModSecurity (CRS) -> nginx (access log) -> decoy (:8080)
-                                      |
-                                   CrowdSec -> Traefik bouncer
+                                  |
+                               CrowdSec -> Traefik bouncer
+```
+
+| | Inline | Classic |
+|---|---|---|
+| Extra container | none | ModSecurity |
+| WAF matches | `"event": "waf"` lines in the decoy log | ModSecurity's own logs |
+| Blocks requests | no, detection only | depends on its `SecRuleEngine` setting |
+| Memory for decoy | more, see **Inline WAF** | less |
+
+### Switching from classic to inline
+
+1. Set `DECOY_WAF: "true"` and `mem_limit: 384m` on `decoy`.
+2. Rebuild: `docker compose up -d --build decoy`.
+3. Point Traefik at nginx instead of ModSecurity, and put nginx on the `proxy` network.
+4. Change CrowdSec to read the decoy log and parse the `waf` lines. ModSecurity parsers do not match them.
+5. Remove the ModSecurity service.
+
+## Inline WAF
+
+- **Detection only.** Responses are the same as without it.
+- **Body limit:** the first 64 KiB of a request body is inspected, the same as decoy's own cap. A payload placed after that is not seen.
+- **Client IP:** matches carry the address from `X-Real-IP`, so **Client IP** below applies.
+- **Log lines:** one `waf` line per request that matched, with every matched rule in `rule_ids` and the highest severity and its message. CRS setup rules and score summaries are left out.
+- **`nolog` routes** and static files can still produce `waf` lines.
+- **Memory:** in a test with 60 KB POSTs, decoy peaked at about 135 MB with 50 in parallel and 266 MB with 200 (about 23 MB without the WAF).
+
+Custom Coraza rules can be added to `waf/custom-rules.conf`. Both Compose files mount it read-only at `/waf/custom-rules.conf`; Decoy loads it after the bundled CRS at startup, so restart the service after editing. The file may contain Coraza SecLang directives such as:
+
+```apache
+SecRule REQUEST_URI "@contains /custom-probe" "id:1000001,phase:1,pass,log,msg:'Custom probe detected',severity:WARNING"
+```
+
+Use a unique rule ID of `910000` or higher (the `1000000`–`1999999` range is suitable for custom rules) and include a `msg` action for the match to appear in Decoy's WAF event log. Detection remains audit-only; these rules do not block requests. An unreadable or invalid rules file makes startup fail rather than silently running without the custom rules.
+
+Example line:
+
+```json
+{"ts":"2026-12-28T13:56:06Z","event":"waf","ip":"198.51.100.7","host":"pve.example.com","rule_ids":[942100],"severity":"critical","msg":"SQL Injection Attack Detected via libinjection","uri":"/?id=1%27%20OR%20%271%27=%271"}
 ```
 
 ## Network layout
@@ -20,13 +72,14 @@ docker network inspect decoy proxy honeypot-int \
 | Network | Typical subnet | Containers |
 |---|---|---|
 | `decoy` | `172.22.0.0/16` | `decoy` (+ nginx, so nginx can reach `decoy:8080`) |
-| `honeypot-int` | `172.31.50.0/24` | nginx / ModSecurity WAF |
+| `honeypot-int` | `172.31.50.0/24` | nginx, plus ModSecurity in the classic setup |
 | `proxy` | `172.30.0.0/24` | Traefik |
 
 The request path is:
 
 ```
-client -> Traefik (proxy) -> nginx/WAF (honeypot-int) -> decoy (decoy)
+inline:  client -> Traefik (proxy) -> nginx -> decoy (decoy)
+classic: client -> Traefik (proxy) -> ModSecurity -> nginx (honeypot-int) -> decoy (decoy)
 ```
 
 Each hop must append the client IP to `X-Forwarded-For` and must not replace it with its own address. nginx then resolves the real client with `real_ip_*` (see **Client IP** below).
@@ -37,7 +90,11 @@ Each hop must append the client IP to `X-Forwarded-For` and must not replace it 
 ```
 decoy/
   main.go
+  sync.go                 "decoy sync" subcommand
+  waf.go                  inline WAF
+  internal/               config, log, util
   go.mod
+  go.sum
   Dockerfile
   nginx.conf              replacement config for the honeypot nginx
   docker-compose.yml      service to merge into honeypot-web-stack
@@ -59,7 +116,7 @@ decoy/
 5. Start it:
 
 ```bash
-cd /opt/docker/containers/honeypot-web-stack
+cd /opt/docker/containers/honeypot-web
 docker compose up -d --build
 docker compose restart nginx
 docker compose logs -f decoy
@@ -122,7 +179,7 @@ location / {
 ```
 With `real_ip_recursive on`, nginx walks `X-Forwarded-For` from the right, skipping any address in `set_real_ip_from`, and uses the first untrusted IP as `$remote_addr`. `proxy_set_header X-Real-IP $remote_addr` then sends that client IP to `decoy`.
 
-### If ModSecurity is a separate container
+### Classic setup: ModSecurity as a separate container
 
 The WAF is the hop that sets the wrong `X-Real-IP` in that case. Give the WAF the same `set_real_ip_from` block for Traefik's subnet (`172.30.0.0/24`) and make sure it forwards `X-Forwarded-For` unchanged. Changing only the honeypot nginx is not enough — nginx can only forward what the WAF sent.
 
@@ -186,6 +243,7 @@ All settings are environment variables. The table shows application defaults; `d
 | DECOY_LOG_HEADERS	| false | Log request headers (`Authorization`, `Cookie`, `Proxy-Authorization` redacted) |
 | DECOY_LOG_HEADER_ALLOWLIST | unset | Comma-separated header names to log instead of all; setting it implies headers are logged |
 | DECOY_PATH_FALLBACK |	false |	Route unmatched hosts by path across skins |
+| DECOY_WAF |	true |	Inline CRS detection; set false with ModSecurity in front |
 
 ### Note
 `DECOY_LOG_HEADERS=true` logs every request header (with `Authorization`,
@@ -217,6 +275,7 @@ Route fields:
 | `file` | Template from `templates/` |
 | `body` | Inline body, used when `file` is not set |
 | `vars` | Values passed to the template as `.Vars` |
+| `nolog` | Do not write a request line for this route |
 
 Request handling has two levels. First, a skin is selected:
 
@@ -260,6 +319,8 @@ With zz-default present, leave DECOY_PATH_FALLBACK at its default (false). Then 
       DECOY_LOG_BODY_BYTES: "2048"
       DECOY_LOG_HEADERS: "false"
       DECOY_PATH_FALLBACK: "false"
+      DECOY_WAF: "true"
+      DECOY_WAF_RULES_FILE: /waf/custom-rules.conf
 ```
 
 ## Add a skin
@@ -310,7 +371,7 @@ Save as `skins/nas/config.json`:
 | PEM folders | `-certs /certs/x` (repeatable) | Unexpired server certificates, including your real services |
 | Traefik API | `-traefik http://traefik:8080` | Needs the API enabled and reachable. `-service honeypot` limits it to honeypot routers |
 
-Other flags: `-out` (default `/names/names.json`) and `-every 5m` (without it, sync runs once).
+Other flags: `-out` (default `/names/names.json.example`) and `-every 5m` (without it, sync runs once).
 
 Typical folders for `-certs` (check your own volume mounts):
 
@@ -322,7 +383,7 @@ Typical folders for `-certs` (check your own volume mounts):
 
 Sync runs as root with all capabilities dropped, so it cannot read files that are closed to other users and owned by someone else (a native Caddy install, for example). Run `decoy-sync` as that user instead.
 
-`docker-compose.yml` has all three variants. Set the `acme.json` path, or switch to option B and check the service and network names.
+`docker-compose.yml` has all three variants. For option A, set `TRAEFIK_ACME_FILE` to the absolute path of an existing host `acme.json` before starting Compose; the bind mount is configured to fail if the file is missing rather than creating a directory. Or switch to option B and check the service and network names.
 
 Settings on `decoy`:
 
@@ -331,7 +392,7 @@ Settings on `decoy`:
 | `NAMES_FILE` | Path to `names.json.example`. Unset turns the feature off |
 | `UNMATCHED` | Skin for a listed name that matches no `hosts` regex: empty = fallback, `rotate` = a fixed pick per name (changes if skins are added or removed), or a skin name |
 
-`decoy` logs each assignment (`name git.example.com -> (fallback)`) and marks requests with `known_host`.
+`decoy` logs each assignment (`name git.example.com -> (fallback)`) and marks requests with `listed_host`.
 
 Here's a sample names.json: a flat JSON list of hostnames. All of them match a skin except git.example.com, which shows what UNMATCHED does.
 
@@ -393,12 +454,12 @@ docker compose logs decoy | grep -E 'reload'
 
 At startup an invalid config stops the container, so check the log after editing while it is down.
 
-Changes to `cmd/decoy/main.go` need `docker compose up -d --build decoy`.
+Changes to the Go code need `docker compose up -d --build decoy`.
 
 ## Logs
 nginx keeps writing /var/log/honeypot/access.log in the same format, so the existing CrowdSec parser still applies.
 
-decoy writes one JSON line per request. With the Compose settings (DECOY_LOG_ENABLED=true), records go to /var/log/decoy/decoy.log in the decoy-logs volume; with file logging disabled, records go to stdout. The Compose file sets a 10 MiB limit and keeps five rotated files.
+decoy writes one JSON line per request, plus a `waf` line when the inline WAF matches. With the Compose settings (DECOY_LOG_ENABLED=true), records go to /var/log/decoy/decoy.log in the decoy-logs volume; with file logging disabled, records go to stdout. The Compose file sets a 10 MiB limit and keeps five rotated files.
 
 The app runs as UID/GID 65532. Choose one of these volume strategies and keep docker-compose.yml in sync with it:
 
@@ -417,6 +478,19 @@ Option B — named volume + one-shot initializer:
 ```yaml
 volumes:
   - decoy-logs:/var/log/decoy
+```
+In CrowdSec's compose file mount the decoy-logs volume externally:
+
+```yaml
+services:
+  crowdsec:
+    volumes:
+      - decoy-logs:/var/log/decoy:ro
+
+volumes:
+  decoy-logs:
+    external: true
+    name: honeypot-stack_decoy-logs   # confirm with: docker volume ls
 ```
 
 ```yaml
@@ -444,7 +518,8 @@ These logs contain submitted passwords. Real users who reach the honeypot by mis
 
 ## Limits
 
-- Form bodies are read up to 64 KB and each logged value is cut at 512 bytes. nginx logs bodies up to 1 MB.
+- Form bodies are read up to 64 KiB and each logged value is cut at 512 bytes. nginx logs bodies up to 1 MB.
+- `body` holds at most `DECOY_LOG_BODY_BYTES`. `body_bytes` is the size the client declared, or -1 if unknown (chunked).
 - There is no database backend. Another tool can manage skins by writing the JSON files.
 
 ## Verify
@@ -482,3 +557,5 @@ Expected:
 
 ## License
 MIT — see [LICENSE](LICENSE).
+
+[Coraza](https://github.com/corazawaf/coraza). License: [Apache-2.0](https://github.com/corazawaf/coraza/blob/master/LICENSE).

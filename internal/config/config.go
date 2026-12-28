@@ -16,11 +16,14 @@ type Config struct {
 	LogHeaders         bool     // log request headers
 	LogHeaderAllowlist []string // if non-empty: only these headers are logged; implies headers-on
 	PathFallback       bool     // route unmatched hosts by request path
+	WAF                bool     // log OWASP CRS matches (detection only)
+	WAFRulesFile       string   // optional custom Coraza rules file
 }
 
 func Load() (*Config, error) {
 	c := &Config{
-		LogPath: env("DECOY_LOG", "/var/log/decoy/decoy.log"),
+		LogPath:      env("DECOY_LOG", "/var/log/decoy/decoy.log"),
+		WAFRulesFile: env("DECOY_WAF_RULES_FILE", ""),
 	}
 	var err error
 
@@ -43,6 +46,9 @@ func Load() (*Config, error) {
 	c.LogHeaderAllowlist = envList("DECOY_LOG_HEADER_ALLOWLIST")
 	if c.PathFallback, err = envBool("DECOY_PATH_FALLBACK", false); err != nil {
 		return nil, fmt.Errorf("DECOY_PATH_FALLBACK: %w", err)
+	}
+	if c.WAF, err = envBool("DECOY_WAF", true); err != nil {
+		return nil, fmt.Errorf("DECOY_WAF: %w", err)
 	}
 	return c, nil
 }

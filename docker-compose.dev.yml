@@ -15,16 +15,20 @@ services:
       DECOY_LOG: /var/log/decoy/decoy.log
       DECOY_LOG_MAX_BYTES: "10485760"
       DECOY_LOG_MAX_FILES: "5"
-      DECOY_LOG_BODY_BYTES: "2048"
+      DECOY_LOG_BODY_BYTES: "2048" # if you want whole payloads: try 8192, at the cost of logs rotating sooner
       DECOY_LOG_HEADERS: "true" #  "false" | "true" to log all headers
       #DECOY_LOG_HEADER_ALLOWLIST: "User-Agent,Referer,X-Forwarded-For,Content-Type" #Empty DECOY_LOG_HEADER_ALLOWLIST (or unset) with DECOY_LOG_HEADERS: "true" gives the full header dump you have now.
       DECOY_PATH_FALLBACK: "false" # zz-default in skins
+      DECOY_WAF: "true"               # "false" if ModSecurity stays in front
+      DECOY_WAF_RULES_FILE: /waf/custom-rules.conf
     volumes:
       - ./skins:/skins:ro
+      - ./waf/custom-rules.conf:/waf/custom-rules.conf:ro
       - decoy-names:/names:ro
       - ./decoy-logs:/var/log/decoy # mkdir -p decoy-logs && sudo chown 65532:65532 decoy-logs && sudo chmod 750 decoy-logs
     ports:
       - 8080:8080
+    tmpfs: ["/tmp:rw,noexec,nosuid,nodev,size=32m,mode=1777"]
     read_only: true
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
@@ -34,14 +38,19 @@ services:
 
   # Option A: read acme.json. No network at all.
   decoy-sync:
-    #profiles: ["decoy-sync"]
+    profiles: ["decoy-sync"]
     image: local/decoy
     restart: unless-stopped
     command: ["sync", "-acme", "/acme.json", "-every", "5m"]
     user: "0"   # acme.json is root-owned, mode 600
     network_mode: none
     volumes:
-      - /path/to/acme.json:/acme.json:ro   # adjust
+      - type: bind
+        source: ${TRAEFIK_ACME_FILE:?Set TRAEFIK_ACME_FILE to the absolute path of an existing acme.json}
+        target: /acme.json
+        read_only: true
+        bind:
+          create_host_path: false
       - decoy-names:/names
     read_only: true
     cap_drop: [ALL]

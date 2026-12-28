@@ -180,7 +180,7 @@ func runSync(args []string) {
 	acme := f.String("acme", "", "path to Traefik's acme.json")
 	traefik := f.String("traefik", "", "Traefik API base URL, e.g. http://traefik:8080")
 	service := f.String("service", "", "with -traefik: only routers using this service")
-	out := f.String("out", "/names/names.json.example", "output file")
+	out := f.String("out", "/names/names.json", "output file")
 	every := f.Duration("every", 0, "repeat interval, 0 = run once")
 	var certDirs []string
 	f.Func("certs", "folder with PEM certificates, repeatable", func(v string) error {
@@ -191,17 +191,16 @@ func runSync(args []string) {
 	if *acme == "" && *traefik == "" && len(certDirs) == 0 {
 		log.Fatal("sync needs -acme, -traefik or -certs")
 	}
+	if err := syncOnce(*acme, *traefik, *service, *out, certDirs); err != nil {
+		log.Fatalf("initial sync failed: %v", err)
+	}
+	if *every <= 0 {
+		return
+	}
 	for {
-		err := syncOnce(*acme, *traefik, *service, *out, certDirs)
-		if *every <= 0 {
-			if err != nil {
-				log.Fatal(err)
-			}
-			return
-		}
-		if err != nil {
+		time.Sleep(*every)
+		if err := syncOnce(*acme, *traefik, *service, *out, certDirs); err != nil {
 			log.Printf("sync failed, keeping old list: %v", err)
 		}
-		time.Sleep(*every)
 	}
 }

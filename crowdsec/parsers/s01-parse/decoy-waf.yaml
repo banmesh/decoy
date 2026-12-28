@@ -1,0 +1,21 @@
+# parsers/s01-parse/decoy-waf.yaml
+name: local/decoy-waf
+description: WAF events written by decoy (Coraza), one per request
+filter: "evt.Line.Labels.type == 'decoy' && JsonExtract(evt.Line.Raw, 'event') == 'waf'"
+onsuccess: next_stage
+statics:
+  - meta: log_type
+    value: modsecurity
+  - meta: service
+    value: http
+  - meta: source_ip
+    expression: "JsonExtract(evt.Line.Raw, 'ip')"
+  - target: evt.StrTime
+    expression: "JsonExtract(evt.Line.Raw, 'ts')"
+  - meta: target_uri
+    expression: "JsonExtract(evt.Line.Raw, 'uri')"
+  - meta: target_host
+    expression: "JsonExtract(evt.Line.Raw, 'host')"
+  - meta: rule_ids
+    expression: "evt.Line.Raw contains '\"rule_ids\":' ? (',' + join(map(JsonExtractSlice(evt.Line.Raw, 'rule_ids'), {ToJsonString(#)}), ',') + ',') : ',,'"
+    #expression: "JsonExtract(evt.Line.Raw, 'rule_ids')"

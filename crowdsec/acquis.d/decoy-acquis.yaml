@@ -1,0 +1,6 @@
+# acquis.d/decoy.yaml
+# Also mount ./decoy-logs into CrowdSec, read-only, at /var/log/decoy
+filenames:
+  - /var/log/decoy/decoy.log
+labels:
+  type: decoy
