@@ -3,19 +3,34 @@ package main
 import (
 	"encoding/json"
 	"fmt"
+	"log"
 	"net"
 	"net/http"
 	"os"
+	"runtime"
 	"slices"
 	"time"
 
 	coreruleset "github.com/corazawaf/coraza-coreruleset/v4"
+	wasilibs "github.com/corazawaf/coraza-wasilibs"
 	"github.com/corazawaf/coraza/v3"
 	txhttp "github.com/corazawaf/coraza/v3/http"
 	"github.com/corazawaf/coraza/v3/types"
+	"golang.org/x/sys/cpu"
 
 	"decoy/internal/util"
 )
+
+// wazero compiles to native code on arm64, and on amd64 only with SSE4.1.
+// Without that it interprets, which is far slower than Coraza's own operators.
+func init() {
+	fast := runtime.GOARCH == "arm64" ||
+		(runtime.GOARCH == "amd64" && cpu.X86.HasSSE41)
+	if fast {
+		wasilibs.Register()
+	}
+	log.Printf("waf: wasilibs enabled=%t", fast)
+}
 
 // withWAF runs the CRS and optional custom rules in detection-only mode in
 // front of next and logs one "waf" event per request that matched a rule.

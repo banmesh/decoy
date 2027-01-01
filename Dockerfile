@@ -9,7 +9,7 @@ COPY . .
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 GOOS=linux \
-    go build -trimpath -ldflags="-s -w" -o /out/decoy ./cmd/decoy
+    go build -tags=no_fs_access -trimpath -ldflags="-s -w" -o /out/decoy ./cmd/decoy
 
 # --- runtime stage ---
 FROM alpine:3.25.1 AS decoy
