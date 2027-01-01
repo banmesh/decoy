@@ -14,6 +14,18 @@ RUN --mount=type=cache,target=/go/pkg/mod \
 # --- runtime stage ---
 FROM alpine:3.25.1 AS decoy
 
+ARG BUILD_DATE
+ARG VCS_REF
+ARG VERSION
+
+LABEL org.opencontainers.image.title="BanMesh Decoy" \
+      org.opencontainers.image.description="Golang HTTP honeypot responder with build in Coraza WAF" \
+      org.opencontainers.image.vendor="itxworks | banmesh" \
+      org.opencontainers.image.authors="Michael Pap" \
+      org.opencontainers.image.created="${BUILD_DATE}" \
+      org.opencontainers.image.revision="${VCS_REF}" \
+      org.opencontainers.image.version="${VERSION}"
+
 RUN apk upgrade --no-cache \
     && apk add --no-cache ca-certificates \
     && adduser -D -u 65532 -g 65532 nonroot \
