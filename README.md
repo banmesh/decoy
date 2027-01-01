@@ -310,7 +310,7 @@ With zz-default present, leave DECOY_PATH_FALLBACK at its default (false). Then 
 ```yaml
     environment:
       SKINS_DIR: /skins
-      NAMES_FILE: /names/names.json.example
+      NAMES_FILE: /names/names.json
       UNMATCHED: ""
       DECOY_LOG_ENABLED: "true"
       DECOY_LOG: /var/log/decoy/decoy.log
@@ -363,7 +363,7 @@ Save as `skins/nas/config.json`:
 
 ## Hostnames from Traefik (optional)
 
-`decoy sync` collects hostnames and writes `names.json.example`. `decoy` reads only that file, so it never sees private keys or the Traefik API.
+`decoy sync` collects hostnames and writes `names.json`. `decoy` reads only that file, so it never sees private keys or the Traefik API.
 
 | Source | Flag | Notes |
 |---|---|---|
@@ -389,7 +389,7 @@ Settings on `decoy`:
 
 | Variable | Meaning |
 |---|---|
-| `NAMES_FILE` | Path to `names.json.example`. Unset turns the feature off |
+| `NAMES_FILE` | Path to `names.json`. Unset turns the feature off |
 | `UNMATCHED` | Skin for a listed name that matches no `hosts` regex: empty = fallback, `rotate` = a fixed pick per name (changes if skins are added or removed), or a skin name |
 
 `decoy` logs each assignment (`name git.example.com -> (fallback)`) and marks requests with `listed_host`.
